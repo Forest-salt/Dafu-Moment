@@ -4,6 +4,8 @@ package service
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 
 	"github.com/dafu-shike/go-backend/internal/pkg/response"
 	"github.com/dafu-shike/go-backend/internal/pkg/schema"
@@ -144,24 +146,33 @@ func (s *SigninService) Sign(ctx context.Context, userID int64) (map[string]inte
 	if err != nil {
 		return nil, err
 	}
+	defer tx.Rollback()
+	// 表探测也走本事务，防止并发持锁时耗尽连接池。
+	hasTable := func(name string) (bool, error) {
+		var n int
+		err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?", name).Scan(&n)
+		return n > 0, err
+	}
 	// 行锁用户，避免并发签到重复计算连续天数
 	if _, err := tx.ExecContext(ctx, "SELECT id FROM `user` WHERE id = ? FOR UPDATE", userID); err != nil {
-		_ = tx.Rollback()
 		return nil, err
 	}
 	var existsID int64
 	row := tx.QueryRowContext(ctx,
 		"SELECT id FROM user_signin WHERE user_id = ? AND signin_date = ?", userID, today)
 	if err := row.Scan(&existsID); err == nil {
-		_ = tx.Rollback()
 		return nil, response.Conflict("今天已经签到过了", nil)
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
 	}
 
 	streak := 1
 	var yStreak int
 	yRow := tx.QueryRowContext(ctx,
 		"SELECT streak FROM user_signin WHERE user_id = ? AND signin_date = ?", userID, yesterday)
-	if err := yRow.Scan(&yStreak); err == nil && yStreak > 0 {
+	if err := yRow.Scan(&yStreak); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	} else if yStreak > 0 {
 		streak = yStreak + 1
 	}
 	cycleDay := (streak-1)%cycleDays + 1
@@ -169,7 +180,6 @@ func (s *SigninService) Sign(ctx context.Context, userID int64) (map[string]inte
 	if _, err := tx.ExecContext(ctx,
 		"INSERT INTO user_signin (user_id, signin_date, streak, reward_coins) VALUES (?, ?, ?, ?)",
 		userID, today, streak, reward); err != nil {
-		_ = tx.Rollback()
 		if isDuplicateKey(err) {
 			return nil, response.Conflict("今天已经签到过了", nil)
 		}
@@ -177,34 +187,37 @@ func (s *SigninService) Sign(ctx context.Context, userID int64) (map[string]inte
 	}
 
 	balance := 0
-	if schema.HasTable(s.db, "coin_transaction") {
+	if coins, err := hasTable("coin_transaction"); err != nil {
+		return nil, err
+	} else if coins {
 		var prev int
 		cRow := tx.QueryRowContext(ctx,
 			"SELECT balance_after FROM coin_transaction WHERE user_id = ? ORDER BY id DESC LIMIT 1 FOR UPDATE", userID)
-		if err := cRow.Scan(&prev); err == nil {
-			balance = prev
+		if err := cRow.Scan(&prev); err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return nil, err
 		}
+		balance = prev
 		next := balance + reward
 		if _, err := tx.ExecContext(ctx,
 			"INSERT INTO coin_transaction (user_id, change_type, amount, biz_type, biz_id, balance_after, remark) "+
 				"VALUES (?, 1, ?, 9, NULL, ?, '每日签到')", userID, reward, next); err != nil {
-			_ = tx.Rollback()
 			return nil, err
 		}
 		balance = next
 	}
 
 	petProps := 0
-	if schema.HasTable(s.db, "pet") {
+	if pet, err := hasTable("pet"); err != nil {
+		return nil, err
+	} else if pet {
 		if _, err := tx.ExecContext(ctx,
 			"INSERT INTO pet (user_id, props) VALUES (?, 1) ON DUPLICATE KEY UPDATE props = props + 1", userID); err != nil {
-			_ = tx.Rollback()
 			return nil, err
 		}
-		var props int
+
 		pRow := tx.QueryRowContext(ctx, "SELECT props FROM pet WHERE user_id = ?", userID)
-		if err := pRow.Scan(&props); err == nil {
-			petProps = props
+		if err := pRow.Scan(&petProps); err != nil {
+			return nil, err
 		}
 	}
 

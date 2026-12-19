@@ -5,7 +5,7 @@ info:
   title: 大福食刻 Go 后端 API
   version: 1.0.0
   description: |
-    与 Node 版 `backend/src/routes/index.js` 逐条对齐的 201 条路由。
+    Go 路由注册表共包含 202 条路由。
     成功响应统一为 `{code:0,msg:"ok",data}`；失败为五位业务码（40001/40101/40301/40302/40401/40402/42901/50001/50301），
     错误响应 data 为空时省略该字段。
 servers:

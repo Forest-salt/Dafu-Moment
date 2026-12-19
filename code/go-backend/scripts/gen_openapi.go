@@ -3,7 +3,8 @@
 // 生成 api/openapi.yaml 的轻量脚本（不参与 go build）。
 //
 // 用法（在 go-backend/ 目录）：
-//   go run scripts/gen_openapi.go
+//
+//	go run scripts/gen_openapi.go
 //
 // 数据来源：internal/app/app.go 中的 mux.HandleFunc 注册表。这样接口文档与真实路由
 // 始终同源；新增路由后重跑即可，不会出现「文档有、路由无」的漂移。
@@ -97,7 +98,7 @@ info:
   title: 大福食刻 Go 后端 API
   version: 1.0.0
   description: |
-    与 Node 版 ` + "`backend/src/routes/index.js`" + ` 逐条对齐的 201 条路由。
+    Go 路由注册表共包含 ` + fmt.Sprint(len(routes)) + ` 条路由。
     成功响应统一为 ` + "`{code:0,msg:\"ok\",data}`" + `；失败为五位业务码（40001/40101/40301/40302/40401/40402/42901/50001/50301），
     错误响应 data 为空时省略该字段。
 servers:
