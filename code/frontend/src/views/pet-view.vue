@@ -637,4 +637,12 @@ onActivated(async () => {
     .tray { width: 200px; }
     .mood-badge { width: 36px; height: 36px; }
 }
+
+/* 保持原配色与圆角，给高频操作留足触控空间。 */
+@media (max-width: 1024px) {
+    button {
+        min-height: var(--control-height-md);
+        min-width: var(--control-height-md);
+    }
+}
 </style>

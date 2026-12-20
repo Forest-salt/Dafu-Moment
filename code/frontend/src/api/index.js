@@ -106,7 +106,7 @@ export const api_review = {
 // AI 助手「福宝」：问答 + 历史 + 用户自配（多供应商：openai 兼容 / anthropic 原生）
 export const api_ai = {
     // 问答：后端 LLM 超时默认 60s，前端必须放宽（默认 15s 会先超时→误判 AI 不可用并降级，r89 修复）
-    ask: (question) => http.post('/ai/ask', { question }, { timeout: 70000 }),
+    ask: (question, previous_question) => http.post('/ai/ask', { question, previousQuestion: previous_question }, { timeout: 70000 }),
     history: () => http.get('/ai/history'),
     /* 历史对话管理：删除单条 / 清空全部（仅本人记录） */
     delete_history: (id) => http.delete(`/ai/history/${id}`),
