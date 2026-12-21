@@ -475,4 +475,12 @@ button { font-family:inherit; }
     .write-review { font-size:var(--text-xs); padding:0 var(--sp-3); gap:var(--sp-1); }
     .write-review svg { width:var(--icon-sm); height:var(--icon-sm); }
 }
+
+/* 保持原配色与圆角，给高频操作留足触控空间。 */
+@media (max-width: 1024px) {
+    .sort-tabs button, .write-review, .ref-item, .like, .feed-warning button, .card-title {
+        min-height: var(--control-height-md);
+        min-width: var(--control-height-md);
+    }
+}
 </style>

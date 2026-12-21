@@ -1017,13 +1017,33 @@ async function save_fzu_pwd() {
 .tool-ico.tint-blue  { background: #E6EEF8; color: #3E6596; }
 .tool-ico.tint-ink   { background: #EDE7DA; color: var(--ink-2); }
 .tool-label { font-size: var(--text-xs); font-weight: 600; text-align: center; white-space: nowrap; color: var(--ink); }
-.tool-dots { display: flex; justify-content: center; align-items: center; gap: var(--sp-2); padding-top: var(--sp-2); }
+.tool-dots {
+    display: flex;
+    justify-content: center;
+    margin-block: calc(-1 * var(--sp-2));
+}
 .tool-dots button {
-    width: 6px; height: 6px; padding: 0; border: 0; border-radius: var(--radius-circle);
-    background: var(--line); cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    width: var(--control-height-md);
+    height: var(--control-height-md);
+    padding: 0 var(--sp-1);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    cursor: pointer;
+}
+.tool-dots button + button { justify-content: flex-start; }
+.tool-dots button::before {
+    content: '';
+    width: calc(var(--sp-2) - var(--sp-hair));
+    height: calc(var(--sp-2) - var(--sp-hair));
+    border-radius: var(--radius-pill);
+    background: var(--line);
     transition: width var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
 }
-.tool-dots button.on { width: 16px; border-radius: var(--radius-pill); background: var(--brand); }
+.tool-dots button.on::before { width: var(--sp-4); background: var(--brand); }
 
 /* 我的三板块：胶囊 Tab + 单卡内容 */
 .my-feed { margin-top: var(--sp-5); }
@@ -1172,5 +1192,13 @@ async function save_fzu_pwd() {
     .tool-block { padding: var(--sp-4) var(--sp-4) var(--sp-3); }
     .tool-ico { width: 48px; height: 48px; }
     .tool-label { font-size: var(--text-xs); }
+}
+
+/* 保持原配色与圆角，给高频操作留足触控空间。 */
+@media (max-width: 1024px) {
+    button {
+        min-height: var(--control-height-md);
+        min-width: var(--control-height-md);
+    }
 }
 </style>

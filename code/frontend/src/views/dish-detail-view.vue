@@ -25,16 +25,17 @@
             </div>
             <h1 class="info-name">{{ data.dish.name }}</h1>
             <div class="price-row">
-                <span class="price score-num"><i>¥</i>{{ data.dish.price }}<em>/份</em></span>
+                <span class="price score-num"><em v-if="Number(data.dish.is_estimated)">估算 </em><i>¥</i>{{ data.dish.price }}<em v-if="data.dish.price_unit && data.dish.price_unit !== '元'">/{{ data.dish.price_unit.split('（')[0] }}</em></span>
                 <span v-if="summary && summary.review_count > 0" class="score-line">
                     <img v-if="score_bun(summary.rating_avg)" class="mini-bun" :src="score_bun(summary.rating_avg)" alt="" />
                     <b class="star-text score-num">{{ fmt_score(summary.rating_avg) }}</b>
                     <span class="muted">{{ summary.review_count }} 人评</span>
                 </span>
             </div>
+            <p v-if="Number(data.dish.is_estimated)" class="muted">封面为示意图，价格和配料请以现场为准。</p>
             <div class="chip-row">
                 <span v-for="t in taste_list" :key="t" class="chip">{{ t }}</span>
-                <span v-for="t in taboo_list" :key="t" class="chip">可做{{ t }}</span>
+                <span v-for="t in taboo_list" :key="t" class="chip">{{ t }}（待确认）</span>
             </div>
         </div>
 
@@ -86,7 +87,7 @@
 
         <!-- 相关评价：写评价 → 发布页（预选菜品） -->
         <div class="sec">
-            <b>同学评价（{{ review_total }}）</b>
+            <b>评价（{{ review_total }}）</b>
             <button class="write-btn" @click="go_publish(0)">＋ 写评价</button>
         </div>
         <div class="sort-tabs" v-if="review_total > 0">
@@ -587,4 +588,12 @@ onMounted(async () => {
 }
 
 /* ===== 桌面适配（≥1200）===== */
+
+/* 保持原配色与圆角，给高频操作留足触控空间。 */
+@media (max-width: 1024px) {
+    button {
+        min-height: var(--control-height-md);
+        min-width: var(--control-height-md);
+    }
+}
 </style>
