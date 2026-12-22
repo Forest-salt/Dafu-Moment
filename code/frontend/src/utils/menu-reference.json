@@ -1,0 +1,1064 @@
+{
+  "玫瑰园食惠餐厅": [
+    {
+      "name": "烧鸭饭",
+      "station": "食惠烧腊",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "卤鸡腿饭",
+      "station": "食惠烧腊",
+      "estimate": 12,
+      "unit": "份"
+    },
+    {
+      "name": "卤肉饭",
+      "station": "食惠烧腊",
+      "estimate": 12,
+      "unit": "份"
+    },
+    {
+      "name": "咖喱鸡肉饭",
+      "station": "咖喱饭",
+      "estimate": 12,
+      "unit": "份"
+    },
+    {
+      "name": "咖喱牛肉饭",
+      "station": "咖喱饭",
+      "estimate": 15,
+      "unit": "份"
+    },
+    {
+      "name": "咖喱蔬菜饭",
+      "station": "咖喱饭",
+      "estimate": 10,
+      "unit": "份"
+    },
+    {
+      "name": "香菇鸡肉套餐",
+      "station": "老顺德干蒸菜",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "肉饼蒸蛋套餐",
+      "station": "老顺德干蒸菜",
+      "estimate": 12,
+      "unit": "份"
+    },
+    {
+      "name": "冬瓜排骨套餐",
+      "station": "老顺德干蒸菜",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "番茄炒蛋饭",
+      "station": "小街胡同",
+      "estimate": 11,
+      "unit": "份"
+    },
+    {
+      "name": "青椒肉丝饭",
+      "station": "小街胡同",
+      "estimate": 12,
+      "unit": "份"
+    },
+    {
+      "name": "香菇鸡肉饭",
+      "station": "小街胡同",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "鸡肉汉堡",
+      "station": "塔斯汀",
+      "estimate": 12,
+      "unit": "个"
+    },
+    {
+      "name": "香酥鸡腿",
+      "station": "塔斯汀",
+      "estimate": 12,
+      "unit": "个"
+    },
+    {
+      "name": "小份薯条",
+      "station": "塔斯汀",
+      "estimate": 10,
+      "unit": "份"
+    },
+    {
+      "name": "蔬菜豆腐套餐",
+      "station": "杨国福麻辣烫",
+      "estimate": 12,
+      "unit": "份"
+    },
+    {
+      "name": "鸡肉粉丝套餐",
+      "station": "杨国福麻辣烫",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "牛肉粉丝套餐",
+      "station": "杨国福麻辣烫",
+      "estimate": 15,
+      "unit": "份"
+    },
+    {
+      "name": "鸡肉汉堡",
+      "station": "临榆炸鸡腿",
+      "estimate": 12,
+      "unit": "个"
+    },
+    {
+      "name": "香酥鸡腿",
+      "station": "临榆炸鸡腿",
+      "estimate": 12,
+      "unit": "个"
+    },
+    {
+      "name": "小份薯条",
+      "station": "临榆炸鸡腿",
+      "estimate": 10,
+      "unit": "份"
+    },
+    {
+      "name": "叉烧饭",
+      "station": "食惠烧腊",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "双拼烧腊饭",
+      "station": "食惠烧腊",
+      "estimate": 16,
+      "unit": "份"
+    },
+    {
+      "name": "牛杂面",
+      "station": "小街胡同",
+      "estimate": 15,
+      "unit": "份"
+    },
+    {
+      "name": "清汤鸡蛋面",
+      "station": "小街胡同",
+      "estimate": 10,
+      "unit": "份"
+    }
+  ],
+  "丁香园品膳餐厅": [
+    {
+      "name": "烧鸭饭",
+      "station": "隆江猪脚饭",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "卤鸡腿饭",
+      "station": "隆江猪脚饭",
+      "estimate": 12,
+      "unit": "份"
+    },
+    {
+      "name": "卤肉饭",
+      "station": "隆江猪脚饭",
+      "estimate": 12,
+      "unit": "份"
+    },
+    {
+      "name": "鸡肉汉堡",
+      "station": "肯德基",
+      "estimate": 12,
+      "unit": "个"
+    },
+    {
+      "name": "香酥鸡腿",
+      "station": "肯德基",
+      "estimate": 12,
+      "unit": "个"
+    },
+    {
+      "name": "小份薯条",
+      "station": "肯德基",
+      "estimate": 10,
+      "unit": "份"
+    },
+    {
+      "name": "隆江猪脚饭",
+      "station": "隆江猪脚饭",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "猪脚卤蛋饭",
+      "station": "隆江猪脚饭",
+      "estimate": 15,
+      "unit": "份"
+    },
+    {
+      "name": "卤豆干",
+      "station": "隆江猪脚饭",
+      "estimate": 3,
+      "unit": "份"
+    }
+  ],
+  "丹桂园朝阳餐厅": [
+    {
+      "name": "番茄炒蛋饭",
+      "station": "阿肥发",
+      "estimate": 11,
+      "unit": "份"
+    },
+    {
+      "name": "青椒肉丝饭",
+      "station": "阿肥发",
+      "estimate": 12,
+      "unit": "份"
+    },
+    {
+      "name": "香菇鸡肉饭",
+      "station": "阿肥发",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "蔬菜豆腐套餐",
+      "station": "张亮麻辣烫",
+      "estimate": 12,
+      "unit": "份"
+    },
+    {
+      "name": "鸡肉粉丝套餐",
+      "station": "张亮麻辣烫",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "牛肉粉丝套餐",
+      "station": "张亮麻辣烫",
+      "estimate": 15,
+      "unit": "份"
+    },
+    {
+      "name": "牛肉滑汤饭",
+      "station": "阿肥发",
+      "estimate": 15,
+      "unit": "份"
+    },
+    {
+      "name": "酸菜鸡肉饭",
+      "station": "阿肥发",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "卤蛋",
+      "station": "阿肥发",
+      "estimate": 2,
+      "unit": "个"
+    }
+  ],
+  "茉莉园聚誉餐厅": [
+    {
+      "name": "香菇鸡肉套餐",
+      "station": "金翼瓦罐套餐",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "肉饼蒸蛋套餐",
+      "station": "金翼瓦罐套餐",
+      "estimate": 12,
+      "unit": "份"
+    },
+    {
+      "name": "冬瓜排骨套餐",
+      "station": "金翼瓦罐套餐",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "鲜肉馄饨",
+      "station": "老上海馄饨铺",
+      "estimate": 12,
+      "unit": "份"
+    },
+    {
+      "name": "牛肉汤面",
+      "station": "老上海馄饨铺",
+      "estimate": 15,
+      "unit": "份"
+    },
+    {
+      "name": "鸡蛋拌面",
+      "station": "老上海馄饨铺",
+      "estimate": 11,
+      "unit": "份"
+    },
+    {
+      "name": "番茄炒蛋饭",
+      "station": "蜀一蜀二",
+      "estimate": 11,
+      "unit": "份"
+    },
+    {
+      "name": "青椒肉丝饭",
+      "station": "蜀一蜀二",
+      "estimate": 12,
+      "unit": "份"
+    },
+    {
+      "name": "香菇鸡肉饭",
+      "station": "蜀一蜀二",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "蔬菜豆腐套餐",
+      "station": "小猪麻辣烫",
+      "estimate": 12,
+      "unit": "份"
+    },
+    {
+      "name": "鸡肉粉丝套餐",
+      "station": "小猪麻辣烫",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "牛肉粉丝套餐",
+      "station": "小猪麻辣烫",
+      "estimate": 15,
+      "unit": "份"
+    },
+    {
+      "name": "香菇滑鸡瓦罐饭",
+      "station": "金翼瓦罐套餐",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "海带排骨汤套餐",
+      "station": "金翼瓦罐套餐",
+      "estimate": 14,
+      "unit": "份"
+    },
+    {
+      "name": "荠菜鲜肉馄饨",
+      "station": "老上海馄饨铺",
+      "estimate": 12,
+      "unit": "碗"
+    },
+    {
+      "name": "鲜肉小馄饨",
+      "station": "老上海馄饨铺",
+      "estimate": 10,
+      "unit": "碗"
+    }
+  ],
+  "百合园立品餐厅": [
+    {
+      "name": "番茄炒蛋饭",
+      "station": "酷乐普斯",
+      "estimate": 11,
+      "unit": "份"
+    },
+    {
+      "name": "青椒肉丝饭",
+      "station": "酷乐普斯",
+      "estimate": 12,
+      "unit": "份"
+    },
+    {
+      "name": "香菇鸡肉饭",
+      "station": "酷乐普斯",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "香酥鸡排饭",
+      "station": "酷乐普斯",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "鸡腿堡薯条双拼",
+      "station": "酷乐普斯",
+      "estimate": 16,
+      "unit": "份"
+    },
+    {
+      "name": "香酥鸡米花",
+      "station": "酷乐普斯",
+      "estimate": 9,
+      "unit": "份"
+    }
+  ],
+  "紫荆园捷祥餐厅": [
+    {
+      "name": "烧鸭饭",
+      "station": "烧腊",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "卤鸡腿饭",
+      "station": "烧腊",
+      "estimate": 12,
+      "unit": "份"
+    },
+    {
+      "name": "卤肉饭",
+      "station": "烧腊",
+      "estimate": 12,
+      "unit": "份"
+    },
+    {
+      "name": "咖喱鸡肉饭",
+      "station": "梦想咖喱",
+      "estimate": 12,
+      "unit": "份"
+    },
+    {
+      "name": "咖喱牛肉饭",
+      "station": "梦想咖喱",
+      "estimate": 15,
+      "unit": "份"
+    },
+    {
+      "name": "咖喱蔬菜饭",
+      "station": "梦想咖喱",
+      "estimate": 10,
+      "unit": "份"
+    },
+    {
+      "name": "鲜肉馄饨",
+      "station": "牛杂面",
+      "estimate": 12,
+      "unit": "份"
+    },
+    {
+      "name": "牛肉汤面",
+      "station": "牛杂面",
+      "estimate": 15,
+      "unit": "份"
+    },
+    {
+      "name": "鸡蛋拌面",
+      "station": "牛杂面",
+      "estimate": 11,
+      "unit": "份"
+    },
+    {
+      "name": "鸡肉汉堡",
+      "station": "麦当劳",
+      "estimate": 12,
+      "unit": "个"
+    },
+    {
+      "name": "香酥鸡腿",
+      "station": "麦当劳",
+      "estimate": 12,
+      "unit": "个"
+    },
+    {
+      "name": "小份薯条",
+      "station": "麦当劳",
+      "estimate": 10,
+      "unit": "份"
+    },
+    {
+      "name": "招牌牛杂面",
+      "station": "牛杂面",
+      "estimate": 15,
+      "unit": "碗"
+    },
+    {
+      "name": "酸菜牛肉粉",
+      "station": "牛杂面",
+      "estimate": 15,
+      "unit": "碗"
+    },
+    {
+      "name": "双层脆鸡堡三件套",
+      "station": "麦当劳",
+      "estimate": 23.9,
+      "unit": "套"
+    },
+    {
+      "name": "海陆双全堡三件套",
+      "station": "麦当劳",
+      "estimate": 26.9,
+      "unit": "套"
+    },
+    {
+      "name": "巨无霸三件套",
+      "station": "麦当劳",
+      "estimate": 29.9,
+      "unit": "套"
+    },
+    {
+      "name": "板烧鸡腿堡双件套（券后）",
+      "station": "麦当劳",
+      "estimate": 14.9,
+      "unit": "套"
+    }
+  ],
+  "牡丹园清谷餐厅": [
+    {
+      "name": "烧鸭饭",
+      "station": "粤福记烧腊",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "卤鸡腿饭",
+      "station": "粤福记烧腊",
+      "estimate": 12,
+      "unit": "份"
+    },
+    {
+      "name": "卤肉饭",
+      "station": "粤福记烧腊",
+      "estimate": 12,
+      "unit": "份"
+    },
+    {
+      "name": "番茄炒蛋饭",
+      "station": "清谷寻味",
+      "estimate": 11,
+      "unit": "份"
+    },
+    {
+      "name": "青椒肉丝饭",
+      "station": "清谷寻味",
+      "estimate": 12,
+      "unit": "份"
+    },
+    {
+      "name": "香菇鸡肉饭",
+      "station": "清谷寻味",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "香菇鸡肉套餐",
+      "station": "乡村炖品",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "肉饼蒸蛋套餐",
+      "station": "乡村炖品",
+      "estimate": 12,
+      "unit": "份"
+    },
+    {
+      "name": "冬瓜排骨套餐",
+      "station": "乡村炖品",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "烧鸭饭",
+      "station": "猪角",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "卤鸡腿饭",
+      "station": "猪角",
+      "estimate": 12,
+      "unit": "份"
+    },
+    {
+      "name": "卤肉饭",
+      "station": "猪角",
+      "estimate": 12,
+      "unit": "份"
+    },
+    {
+      "name": "招牌猪脚饭",
+      "station": "猪角",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "猪脚卤肉双拼饭",
+      "station": "猪角",
+      "estimate": 16,
+      "unit": "份"
+    },
+    {
+      "name": "小珍珠奶茶",
+      "station": "1 點點福大牡丹园餐厅店",
+      "estimate": 12,
+      "unit": "杯"
+    },
+    {
+      "name": "波霸奶茶",
+      "station": "1 點點福大牡丹园餐厅店",
+      "estimate": 13,
+      "unit": "杯"
+    },
+    {
+      "name": "四季春珍波椰",
+      "station": "1 點點福大牡丹园餐厅店",
+      "estimate": 13,
+      "unit": "杯"
+    }
+  ],
+  "芙蓉园兴安餐厅": [
+    {
+      "name": "番茄炒蛋饭",
+      "station": "米婆婆",
+      "estimate": 11,
+      "unit": "份"
+    },
+    {
+      "name": "青椒肉丝饭",
+      "station": "米婆婆",
+      "estimate": 12,
+      "unit": "份"
+    },
+    {
+      "name": "香菇鸡肉饭",
+      "station": "米婆婆",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "鲜肉馄饨",
+      "station": "重庆面食",
+      "estimate": 12,
+      "unit": "份"
+    },
+    {
+      "name": "牛肉汤面",
+      "station": "重庆面食",
+      "estimate": 15,
+      "unit": "份"
+    },
+    {
+      "name": "鸡蛋拌面",
+      "station": "重庆面食",
+      "estimate": 11,
+      "unit": "份"
+    },
+    {
+      "name": "鲜肉馄饨",
+      "station": "客家牛肉面",
+      "estimate": 12,
+      "unit": "份"
+    },
+    {
+      "name": "牛肉汤面",
+      "station": "客家牛肉面",
+      "estimate": 15,
+      "unit": "份"
+    },
+    {
+      "name": "鸡蛋拌面",
+      "station": "客家牛肉面",
+      "estimate": 11,
+      "unit": "份"
+    },
+    {
+      "name": "番茄炒蛋饭",
+      "station": "永兴发",
+      "estimate": 11,
+      "unit": "份"
+    },
+    {
+      "name": "青椒肉丝饭",
+      "station": "永兴发",
+      "estimate": 12,
+      "unit": "份"
+    },
+    {
+      "name": "香菇鸡肉饭",
+      "station": "永兴发",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "葱香肉末饭",
+      "station": "米婆婆",
+      "estimate": 12,
+      "unit": "份"
+    },
+    {
+      "name": "照烧鸡腿饭",
+      "station": "米婆婆",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "重庆小面",
+      "station": "重庆面食",
+      "estimate": 10,
+      "unit": "碗"
+    },
+    {
+      "name": "豌杂小面",
+      "station": "重庆面食",
+      "estimate": 13,
+      "unit": "碗"
+    },
+    {
+      "name": "客家牛肉汤粉",
+      "station": "客家牛肉面",
+      "estimate": 15,
+      "unit": "碗"
+    },
+    {
+      "name": "清汤牛肉拌面",
+      "station": "客家牛肉面",
+      "estimate": 15,
+      "unit": "碗"
+    }
+  ],
+  "桃李园餐厅": [
+    {
+      "name": "番茄炒蛋饭",
+      "station": "便民小吃窗口",
+      "estimate": 11,
+      "unit": "份"
+    },
+    {
+      "name": "香菇鸡肉饭",
+      "station": "便民小吃窗口",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "福大肉包",
+      "station": "便民小吃窗口",
+      "estimate": 3,
+      "unit": "个"
+    },
+    {
+      "name": "东坡肉",
+      "station": "便民小吃窗口",
+      "estimate": 8,
+      "unit": "份"
+    },
+    {
+      "name": "土猪肉汤",
+      "station": "便民小吃窗口",
+      "estimate": 7,
+      "unit": "碗"
+    }
+  ],
+  "佳客来西餐厅": [
+    {
+      "name": "黑椒鸡排饭",
+      "station": "便民小吃窗口",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "番茄意面",
+      "station": "便民小吃窗口",
+      "estimate": 12,
+      "unit": "份"
+    },
+    {
+      "name": "蘑菇鸡肉意面",
+      "station": "便民小吃窗口",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "番茄肉酱意面",
+      "station": "便民小吃窗口",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "黑椒鸡排双拼饭",
+      "station": "便民小吃窗口",
+      "estimate": 16,
+      "unit": "份"
+    }
+  ],
+  "海棠园京元餐厅": [
+    {
+      "name": "番茄炒蛋饭",
+      "station": "便民小吃窗口",
+      "estimate": 11,
+      "unit": "份"
+    },
+    {
+      "name": "香菇鸡肉饭",
+      "station": "便民小吃窗口",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "鲜肉馄饨",
+      "station": "便民小吃窗口",
+      "estimate": 11,
+      "unit": "碗"
+    },
+    {
+      "name": "鸡蛋葱油拌面",
+      "station": "便民小吃窗口",
+      "estimate": 10,
+      "unit": "碗"
+    },
+    {
+      "name": "小份青菜",
+      "station": "便民小吃窗口",
+      "estimate": 2,
+      "unit": "份"
+    }
+  ],
+  "紫竹园到口餐厅": [
+    {
+      "name": "番茄炒蛋饭",
+      "station": "便民小吃窗口",
+      "estimate": 11,
+      "unit": "份"
+    },
+    {
+      "name": "香菇鸡肉饭",
+      "station": "便民小吃窗口",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "炸鸡腿饭",
+      "station": "便民小吃窗口",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "肉末豆腐饭",
+      "station": "便民小吃窗口",
+      "estimate": 11,
+      "unit": "份"
+    },
+    {
+      "name": "清炒时蔬",
+      "station": "便民小吃窗口",
+      "estimate": 3,
+      "unit": "份"
+    }
+  ],
+  "十里后院·快递夜市": [
+    {
+      "name": "番茄炒蛋饭",
+      "station": "便民小吃窗口",
+      "estimate": 11,
+      "unit": "份"
+    },
+    {
+      "name": "香菇鸡肉饭",
+      "station": "便民小吃窗口",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "孜然鸡肉拌饭",
+      "station": "便民小吃窗口",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "香辣鸡腿饭",
+      "station": "便民小吃窗口",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "牛肉炒粉",
+      "station": "便民小吃窗口",
+      "estimate": 15,
+      "unit": "份"
+    }
+  ],
+  "卤百味": [
+    {
+      "name": "番茄炒蛋饭",
+      "station": "便民小吃窗口",
+      "estimate": 11,
+      "unit": "份"
+    },
+    {
+      "name": "香菇鸡肉饭",
+      "station": "便民小吃窗口",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "卤鸡腿",
+      "station": "便民小吃窗口",
+      "estimate": 8,
+      "unit": "个"
+    },
+    {
+      "name": "卤鸡翅拼千张",
+      "station": "便民小吃窗口",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "卤味三拼",
+      "station": "便民小吃窗口",
+      "estimate": 16,
+      "unit": "份"
+    }
+  ],
+  "福州麦当劳国宾大道DT餐厅": [
+    {
+      "name": "鸡肉汉堡",
+      "station": "便民小吃窗口",
+      "estimate": 12,
+      "unit": "个"
+    },
+    {
+      "name": "小份薯条",
+      "station": "便民小吃窗口",
+      "estimate": 10,
+      "unit": "份"
+    },
+    {
+      "name": "双层脆鸡堡三件套",
+      "station": "便民小吃窗口",
+      "estimate": 23.9,
+      "unit": "套"
+    },
+    {
+      "name": "海陆双全堡三件套",
+      "station": "便民小吃窗口",
+      "estimate": 26.9,
+      "unit": "套"
+    },
+    {
+      "name": "巨无霸三件套",
+      "station": "便民小吃窗口",
+      "estimate": 29.9,
+      "unit": "套"
+    },
+    {
+      "name": "板烧鸡腿堡双件套（券后）",
+      "station": "便民小吃窗口",
+      "estimate": 14.9,
+      "unit": "套"
+    }
+  ],
+  "福州麦当劳上街镇国宾大道餐厅": [
+    {
+      "name": "鸡肉汉堡",
+      "station": "便民小吃窗口",
+      "estimate": 12,
+      "unit": "个"
+    },
+    {
+      "name": "小份薯条",
+      "station": "便民小吃窗口",
+      "estimate": 10,
+      "unit": "份"
+    },
+    {
+      "name": "双层脆鸡堡三件套",
+      "station": "便民小吃窗口",
+      "estimate": 23.9,
+      "unit": "套"
+    },
+    {
+      "name": "海陆双全堡三件套",
+      "station": "便民小吃窗口",
+      "estimate": 26.9,
+      "unit": "套"
+    },
+    {
+      "name": "巨无霸三件套",
+      "station": "便民小吃窗口",
+      "estimate": 29.9,
+      "unit": "套"
+    },
+    {
+      "name": "板烧鸡腿堡双件套（券后）",
+      "station": "便民小吃窗口",
+      "estimate": 14.9,
+      "unit": "套"
+    }
+  ],
+  "福州麦当劳闽侯上街国宾大道(梅园酒店)餐厅": [
+    {
+      "name": "鸡肉汉堡",
+      "station": "便民小吃窗口",
+      "estimate": 12,
+      "unit": "个"
+    },
+    {
+      "name": "小份薯条",
+      "station": "便民小吃窗口",
+      "estimate": 10,
+      "unit": "份"
+    },
+    {
+      "name": "双层脆鸡堡三件套",
+      "station": "便民小吃窗口",
+      "estimate": 23.9,
+      "unit": "套"
+    },
+    {
+      "name": "海陆双全堡三件套",
+      "station": "便民小吃窗口",
+      "estimate": 26.9,
+      "unit": "套"
+    },
+    {
+      "name": "巨无霸三件套",
+      "station": "便民小吃窗口",
+      "estimate": 29.9,
+      "unit": "套"
+    },
+    {
+      "name": "板烧鸡腿堡双件套（券后）",
+      "station": "便民小吃窗口",
+      "estimate": 14.9,
+      "unit": "套"
+    }
+  ],
+  "KEFI来乐食堂": [
+    {
+      "name": "番茄炒蛋饭",
+      "station": "便民小吃窗口",
+      "estimate": 11,
+      "unit": "份"
+    },
+    {
+      "name": "香菇鸡肉饭",
+      "station": "便民小吃窗口",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "黑椒鸡排饭",
+      "station": "便民小吃窗口",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "照烧鸡腿饭",
+      "station": "便民小吃窗口",
+      "estimate": 13,
+      "unit": "份"
+    },
+    {
+      "name": "番茄牛肉饭",
+      "station": "便民小吃窗口",
+      "estimate": 15,
+      "unit": "份"
+    }
+  ]
+}
