@@ -41,6 +41,7 @@ jobs:
           go build ./...
           go vet ./...
           go test -count=1 ./...
+          go test -count=1 -run TestGolden -v ./internal/ai/eval
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -49,12 +50,15 @@ jobs:
 
       - name: Node 回退版单元测试
         working-directory: code/backend
-        run: node --test test/
+        run: |
+          npm ci
+          node --test test/
 
       - name: 前端依赖 + verify:ui + build
         working-directory: code/frontend
         run: |
           npm ci --registry=https://registry.npmmirror.com
+          npm run lint
           npm run verify:ui
           npm run build
 
@@ -116,12 +120,7 @@ jobs:
         env:
           LB_BASE: http://localhost:8095
         run: |
-          node full-smoke.mjs || true
-          node api-integration.test.mjs || true
-          node api-negative.test.mjs || true
-          node concurrency.test.mjs || true
-          node ui-smoke.test.mjs || true
-          node report.mjs --no-unit
+          bash run-all.sh --fast --no-unit
 
       - name: 上传测试报告
         if: always()

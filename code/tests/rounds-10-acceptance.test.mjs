@@ -1,3 +1,4 @@
+import { reset_rate_limit } from './_test-kit.mjs';
 /**
  * 十轮全量验收测试（r79）
  *
@@ -25,7 +26,7 @@ const ROOT = path.resolve(HERE, '..');
 const FRONT = path.join(ROOT, 'frontend', 'src');
 const BASE = process.env.LB_BASE || 'http://localhost:8095';
 const DB = process.env.LB_DB || 'dafu';
-const VERIFY_DB = 'dafu_verify';
+const VERIFY_DB = 'dafu_verify_' + Date.now().toString(36) + '_' + process.pid;
 const MYSQL_CONTAINER = 'dafu-mysql';
 const MYSQL_PWD = 'dafu_root_2026';
 
@@ -182,7 +183,7 @@ function init_sql_into(db) {
  * @param {string} db - 目标库
  */
 function rebuild_verify_db(db) {
-    sql(`DROP DATABASE IF EXISTS \`${db}\`; CREATE DATABASE \`${db}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;`);
+    sql(`CREATE DATABASE \`${db}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;`);
     init_sql_into(db);
 }
 
@@ -297,10 +298,8 @@ async function auth_flow(username, password, is_register) {
 }
 
 async function main() {
-    // 清空 Redis：验证码/限流键在多次调试后可能触发 429，先重置保证可复现
-    try {
-        execFileSync('docker', ['exec', 'dafu-redis', 'redis-cli', 'FLUSHALL'], { encoding: 'utf8' });
-    } catch { /* Redis 未就绪时忽略，后续用例会给出明确失败 */ }
+    // 只清理由隔离套件使用的限流键，保留其他缓存。
+    reset_rate_limit();
 
     /* ---------- R1 静态代码一致性 ---------- */
     enter_round('R1 静态代码一致性（20 项修复点代码级证据）');
@@ -514,7 +513,7 @@ async function main() {
         rebuild_verify_db(VERIFY_DB);
         run_seed_in_backend('/app/src/seed/seed', 'seed_if_empty', VERIFY_DB);
         run_seed_in_backend('/app/src/seed/seed-beta-gaps', 'seed_beta_gaps', VERIFY_DB);
-        const n = sql_num("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='dafu_verify';");
+        const n = sql_num(`SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='${VERIFY_DB}';`);
         assert_eq(n, BASE_DATA.tables, '验证库建表数');
     });
 
@@ -524,7 +523,7 @@ async function main() {
     });
 
     await case_it('R2-02', `全新库 init.sql 建表 ${BASE_DATA.tables} 张且空库`, async () => {
-        const n = sql_num("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='dafu_verify';");
+        const n = sql_num(`SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='${VERIFY_DB}';`);
         assert_eq(n, BASE_DATA.tables, '验证库表数量');
     });
 
@@ -541,7 +540,7 @@ async function main() {
         const f = path.join(ROOT, 'backend', 'sql', 'migration', '007_canteen_business_hours.sql');
         sql_file(f, VERIFY_DB);
         sql_file(f, VERIFY_DB);
-        const n = sql_num("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='dafu_verify' AND table_name='canteen' AND column_name='business_hours';");
+        const n = sql_num(`SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='${VERIFY_DB}' AND table_name='canteen' AND column_name='business_hours';`);
         assert_eq(n, 1, 'business_hours 列');
     });
 
@@ -550,10 +549,10 @@ async function main() {
         const mg = path.join(ROOT, 'backend', 'sql', 'migration', '007_canteen_business_hours.sql');
         sql_file(rb, VERIFY_DB);
         sql_file(rb, VERIFY_DB);
-        let n = sql_num("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='dafu_verify' AND table_name='canteen' AND column_name='business_hours';");
+        let n = sql_num(`SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='${VERIFY_DB}' AND table_name='canteen' AND column_name='business_hours';`);
         assert_eq(n, 0, '回滚后应无该列');
         sql_file(mg, VERIFY_DB);
-        n = sql_num("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='dafu_verify' AND table_name='canteen' AND column_name='business_hours';");
+        n = sql_num(`SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='${VERIFY_DB}' AND table_name='canteen' AND column_name='business_hours';`);
         assert_eq(n, 1, '重新升级后应有该列');
     });
 
