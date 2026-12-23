@@ -1,0 +1,131 @@
+name: dafu-release
+services:
+    mysql:
+        image: dafu-offline/mysql:1.1
+        pull_policy: never
+        restart: unless-stopped
+        environment:
+            MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?required}
+            MYSQL_DATABASE: dafu
+            TZ: Asia/Shanghai
+        command: --character-set-server=utf8mb4 --collation-server=utf8mb4_general_ci
+        volumes:
+            - mysql-data:/var/lib/mysql
+            - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+        healthcheck:
+            test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${DB_PASSWORD:?required}"]
+            interval: 5s
+            timeout: 5s
+            retries: 20
+
+    redis:
+        image: dafu-offline/redis:1.1
+        pull_policy: never
+        restart: unless-stopped
+        command: redis-server --appendonly no
+        healthcheck:
+            test: ["CMD", "redis-cli", "ping"]
+            interval: 5s
+            timeout: 3s
+            retries: 20
+
+    minio:
+        image: dafu-offline/minio:1.1
+        pull_policy: never
+        restart: unless-stopped
+        command: server /data --console-address ":9001"
+        environment:
+            MINIO_ROOT_USER: ${MINIO_USER:-dafu-minio}
+            MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD:?required}
+        volumes:
+            - minio-data:/data
+        healthcheck:
+            test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+            interval: 5s
+            timeout: 5s
+            retries: 20
+
+    matting:
+        image: dafu-offline/matting:1.1
+        pull_policy: never
+        restart: unless-stopped
+        environment:
+            TZ: Asia/Shanghai
+            MATTING_MODEL: u2net   # 质量优先；u2netp 更省内存但宽幅锅类会留桌面
+        volumes:
+            - ./models:/models:ro
+        healthcheck:
+            test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+            interval: 10s
+            timeout: 6s
+            retries: 30
+            start_period: 15s
+
+    backend:
+        image: dafu-offline/backend:1.1
+        pull_policy: never
+        restart: unless-stopped
+        environment: &settings
+            PORT: "3000"
+            MATTING_URL: http://matting:8000
+            DB_HOST: mysql
+            DB_PORT: "3306"
+            DB_USER: root
+            DB_PASSWORD: ${DB_PASSWORD:?required}
+            DB_NAME: dafu
+            REDIS_HOST: redis
+            REDIS_PORT: "6379"
+            MINIO_HOST: minio
+            MINIO_PORT: "9000"
+            MINIO_USER: ${MINIO_USER:-dafu-minio}
+            MINIO_PASSWORD: ${MINIO_PASSWORD:?required}
+            MINIO_BUCKET: dafu-images
+            JWT_SECRET: ${JWT_SECRET:?required}
+            DEBUG: "false"
+            AI_PROVIDER: ${AI_PROVIDER:-openai}
+            AI_BASE_URL: ${AI_BASE_URL:-}
+            AI_API_KEY: ${AI_API_KEY:-}
+            AI_MODEL: ${AI_MODEL:-}
+            AI_ENC_KEY: ${AI_ENC_KEY:?required}
+            FZU_CAS_BASE_URL: ${FZU_CAS_BASE_URL:-}
+            FZU_CAS_SERVICE: ${FZU_CAS_SERVICE:-}
+            FZU_CAS_VALIDATE_PATH: ${FZU_CAS_VALIDATE_PATH:-/serviceValidate}
+            FZU_CAS_INITIAL_PASSWORD: ${FZU_CAS_INITIAL_PASSWORD:?required}
+            FZU_CAS_PASSWORD_MIN: ${FZU_CAS_PASSWORD_MIN:-6}
+            TZ: Asia/Shanghai
+        depends_on:
+            mysql:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
+            minio:
+                condition: service_healthy
+            matting:
+                condition: service_healthy
+
+
+    seed:
+        image: dafu-offline/seed:1.1
+        pull_policy: never
+        profiles: ["setup"]
+        volumes:
+            - ./enrich.cjs:/app/enrich.cjs:ro
+        command: ["node", "src/seed-cli.js"]
+        environment:
+            <<: *settings
+            PORT: "3000"
+        healthcheck:
+            disable: true
+
+    frontend:
+        image: dafu-offline/frontend:1.1
+        pull_policy: never
+        restart: unless-stopped
+        depends_on:
+            - backend
+        ports:
+            - "127.0.0.1:${DAFU_PORT:-8095}:80"
+
+volumes:
+    mysql-data:
+    minio-data:
