@@ -3,7 +3,9 @@
 > 给第一次打开这个交付包的 AI Agent（或新接手的人）。
 > 目标：10 分钟建立完整心智模型，知道**项目是什么、代码在哪、规范是什么、怎么跑、怎么验、怎么继续改**。
 >
-> 本文件是「快速入口」；`AGENTS.md` 是「全景手册」（528 行，更细）；
+> 本文件是「快速入口」；`AGENTS.md` 是「全景手册」（更细）；
+> 若使用 Claude Code，根目录 `CLAUDE.md` 会自动加载并指回这两个文件；
+> `code/go-backend/`、`code/frontend/`、`code/tests/` 下另有局部 `AGENTS.md`，直接进入子目录时先看。
 > `开发文档/01–15` 是「通用规范与基线」（改动前必须遵守）；
 > `开发文档/变更记录/16–20` 是「单次功能落地记录」（非规范，只用于追溯）。
 >
@@ -49,7 +51,7 @@
 
 ---
 
-## 3. 当前状态快照（2026-12-16）
+## 3. 当前状态快照（2026-12-27）
 
 | 项 | 值 |
 |--|--|
@@ -60,8 +62,8 @@
 | 存储 | MySQL 8（手写 SQL 无 ORM）+ Redis（限流/缓存）+ MinIO（图床） |
 | 容器 | `code/docker-compose.yml`：mysql / redis / minio / matting / backend / frontend，对外 **8095** |
 | 数据库 | `backend/sql/init.sql` 建 **88 张表**（旧链在用约 30 张；其余为 3.0 设计基线，**不要删**） |
-| 前端规模 | 38 个前台页面 + 5 个后台页面（`views/admin/` 另有 `admin-layout.vue` 布局）+ 20 个组件；45 个顶层路由 + 5 个后台页面路由（另有旧地址重定向）；Pinia：`auth`/`coin`/`search`；`utils/` 14 个 |
-| 测试 | 自动化测试体系见 `code/tests/test-plan.md`：单元（Go 111 / Node 27 / 前端 vitest 63）+ 接口（full-smoke 125 / api-integration 37 / api-negative 46）+ 并发 12 + UI（ui-smoke 10 / e2e-verify 11）+ rounds-10 107；一键 `bash code/tests/run-all.sh` → 报告 `code/tests/report/report.html`、`SUMMARY.md` |
+| 前端规模 | 38 个前台页面 + 5 个后台页面（`views/admin/` 另有 `admin-layout.vue` 布局）+ 20 个组件；顶层路由含重定向共 47 条 + 6 个后台子路由；Pinia：`auth`/`coin`/`search`；`utils/` 14 个 |
+| 测试 | **576/576 全通过**（2026-12-18 基线）：单元（Go 111 / Node 27 / 前端 vitest 63）+ 接口（full-smoke 125 / api-integration 37 / api-negative 46，覆盖 202 路由）+ 并发 12 + UI（ui-smoke 10 / e2e-verify 11）+ rounds-10 107 + 定点回归 27；一键 `bash code/tests/run-all.sh` → 报告 `code/tests/report/report.html`、`SUMMARY.md`；CI：`.github/workflows/tests.yml` |
 | UI 自检 | `cd code/frontend && npm run verify:ui`（stylelint + 间距/字号/行高/圆角/控件/图标/分层 7 项审计） |
 | 安卓包 | **不入 zip**；源码与原生工程在 `code/frontend/android/`，按 `交付说明.md` 第七节自建（当前版本 1.0.11 / versionCode 112） |
 | 离线部署包 | `code/deploy/`：`images/dafu-images.tar`（0.93 GB，7 镜像）+ `sql/init.sql` + 25 个迁移 + `load-and-up.sh`/`upgrade.sh`/`migrate.sh`/`build-and-pack.ps1` + `.env.example` |
@@ -243,4 +245,4 @@ bash load-and-up.sh      # 校验 → 加载 → 启动 → 种子（空库）�
 ---
 
 > 维护约定：项目结构、默认后端、端口、路由/表/页面数量、交付边界、测试基线发生变化时，先更新本文件与 `AGENTS.md`，再改专题文档。
-> 最后更新：2026-12-16
+> 最后更新：2026-12-27

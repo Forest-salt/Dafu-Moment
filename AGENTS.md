@@ -3,7 +3,10 @@
 > **这份文档的用途**：让第一次接触项目的人，或一个没有任何上下文的 AI Agent，
 > 在 15–30 分钟内建立完整心智模型：项目是什么、代码在哪、请求怎么走、规范是什么、改完怎么验。
 >
-> **最快入口**：先看 [AI-START-HERE.md](AI-START-HERE.md)（10 分钟速览 + 硬规则 + 继续工作流程），再回到本文查细节。
+> **最快入口**：先看 [AI-START-HERE.md](AI-START-HERE.md)（10 分钟速览 + 硬规则 + 继续工作流程），
+> 若使用 Claude Code，[CLAUDE.md](CLAUDE.md) 会自动加载并指回本文；再回到本文查细节。
+> **分层入口**：进入子目录时先看该目录的 `AGENTS.md`（`code/go-backend/`、`code/frontend/`、`code/tests/`），
+> 它们是本文的局部摘录，不替代本文。
 > **阅读顺序**：先读本文第 1–5 节（心智模型与代码地图），再按第 8 节启动，
 > 最后按第 9–11 节动手和验收。需要细节时再跳转到 `开发文档/` 对应篇目。
 >
@@ -71,19 +74,25 @@ Go backend :3000（默认；code/go-backend）
 
 ```
 大福食刻/
+├── CLAUDE.md                 # Claude Code 自动加载入口（指向 AI-START-HERE.md + 本文）
 ├── AI-START-HERE.md          # AI 接手指南：10 分钟速览 + 硬规则 + 继续工作流程
 ├── README.md                 # 项目介绍 + 快速开始 + 演示账号 + 部署
 ├── AGENTS.md                 # 本文：人类与 AI 的全景手册
+├── TEAM.md                   # 团队成员、分工、GitHub/邮箱
+├── 交付说明.md                # 新设备运行、离线包与 APK 自建说明
 ├── 开发文档/                 # 01–15 通用规范与基线；变更记录/ 放单次功能落地记录（非规范）
 ├── 规范参考/                 # Ant Design / Airbnb JS / Feature-Sliced / Go 规范摘要卡片
+├── .githooks/pre-commit      # 密钥/keystore/apk/大文件提交守卫（core.hooksPath=.githooks）
+├── .github/workflows/tests.yml # CI：unit（离线）+ integration（compose 全栈）
+├── .claude/launch.json       # 预览服务配置（8095）
 └── code/
     ├── docker-compose.yml    # 六容器编排（默认 Go 后端）
     ├── docker-compose.node.yml # Node 回退编排
     ├── .env.example          # 环境变量模板（复制为 .env）
-    ├── go-backend/           # 默认后端（Go，202 路由）
+    ├── go-backend/           # 默认后端（Go，202 路由；含 AGENTS.md）
     ├── backend/              # Node 回退版（契约对照，不再加新功能）
-    ├── frontend/             # Vue 3 + Element Plus 前端
-    ├── tests/                # API 冒烟 / 集成 / E2E / 十轮验收
+    ├── frontend/             # Vue 3 + Element Plus 前端（含 AGENTS.md）
+    ├── tests/                # 576 例自动化测试体系与报告（含 AGENTS.md）
     ├── matting/              # U2Net 抠图服务
     ├── deploy/               # 离线镜像包 + 部署/升级/迁移脚本（deploy.md）
     ├── data/                 # 3.0 链路数据与 DDL（非默认运行链）
@@ -173,8 +182,8 @@ code/go-backend/
 code/frontend/src/
 ├── main.js                 # 入口：Pinia + Router + Element Plus
 ├── App.vue                 # 全局壳：顶栏 / 底部 tabbar / 页脚 / 悬浮 AI / 通知抽屉
-├── router/index.js         # 48 个顶层路由（含重定向）+ 6 个后台子路由 + 登录/管理员守卫
-├── views/                  # 38 个前台页面（+ views/admin/ 6 个后台页面）
+├── router/index.js         # 顶层路由（含重定向）+ 6 个后台子路由 + 登录/管理员守卫
+├── views/                  # 38 个前台页面（+ views/admin/ 5 个后台页面与 admin-layout.vue）
 ├── components/             # 20 个自研组件（卡片/上传/地图/评分/搜索弹窗/页面顶栏…）
 ├── api/
 │   ├── http.js             # axios：JWT 注入、{code,data} 解包、错误提示
@@ -368,20 +377,25 @@ bash scripts/verify.sh
 cd ../tests
 bash run-all.sh                  # 一键全量：接口/并发/UI/验收 + 单元层 → report/report.html、report.json、SUMMARY.md
 bash run-all.sh --fast           # 跳过 e2e-verify 与 rounds-10
+bash run-all.sh --no-unit        # 复用上次单元层结果，只重跑集成层
 node full-smoke.mjs              # 全量接口冒烟 125 项
 node api-integration.test.mjs    # 业务闭环集成 37 项
-node api-negative.test.mjs       # 异常路径与安全 40 项（401/403/404/409/422 + SQL 注入/XSS/上传/泄露）
+node api-negative.test.mjs       # 异常路径与安全 46 项（覆盖 202 条路由；401/403/404/409/422 + SQL 注入/XSS/上传/泄露）
 node concurrency.test.mjs        # 并发 / 幂等 / 余额一致性 12 项（12 并发）
 node ui-smoke.test.mjs           # Playwright UI 冒烟 10 项（桌面 1280 / 移动 390 / 平板 768，失败截图+trace）
 node e2e-verify.test.mjs         # 端到端验收 + 三视口 11 项
 node rounds-10-acceptance.test.mjs # 十轮全量验收 107 项（需 dafu-seed 镜像做全新安装验证）
+node verify-consolidation.mjs    # 合并页/我的页定点回归 27 项
 node report.mjs                  # 只重跑单元层（go test / node --test / vitest）并汇总报告
+node report.mjs --no-unit        # 只汇总已有集成层结果
 ```
 
 测试计划（被测对象梳理 / 范围 / 用例表 / 缺陷清单 / DoD）：`code/tests/test-plan.md`；
+测试规范：`code/tests/测试规范-大福食刻适配版.md`；套件用法：`code/tests/README.md`；
+CI：`.github/workflows/tests.yml`（unit 离线层 + integration compose 全栈层）；
 本次发现并修复的 5 个真实缺陷（并发喂食死锁、任务金币超发、评价/动态点赞并发 500/409、已拥有装扮再次穿戴 409）：`code/tests/report/bugs-found.md`。
 
-最近一次基线（2026-12-18）：`verify:ui` 0 违规；单元 Go 111 / Node 27 / 前端 63；接口 full-smoke 125/125、api-integration 37/37、api-negative 46/46、并发 12/12；UI ui-smoke 10/10、e2e-verify 11/11；rounds-10 107/107（数字以 `code/tests/report/SUMMARY.md` 为准）。
+最近一次基线（2026-12-18）：**576/576 全通过** — `verify:ui` 0 违规；单元 Go 111 / Node 27 / 前端 63；接口 full-smoke 125/125、api-integration 37/37、api-negative 46/46、并发 12/12；UI ui-smoke 10/10、e2e-verify 11/11；rounds-10 107/107；定点回归 27/27（权威数字以 `code/tests/report/SUMMARY.md` 为准）。
 
 ### 8.2 常见起不来
 
@@ -416,12 +430,13 @@ node report.mjs                  # 只重跑单元层（go test / node --test / 
 
 ### 10.1 开工前必须读
 
-1. 本文 `AGENTS.md`；
+1. 本文 `AGENTS.md`（或先读 [AI-START-HERE.md](AI-START-HERE.md) 建立 10 分钟速览）；
 2. `开发文档/02-架构总览.md`（运行时与分层）；
 3. `开发文档/03-接口文档.md` + `code/go-backend/api/openapi.yaml`（接口口径）；
 4. `开发文档/05-前端架构.md`、`开发文档/07-前端开发规范.md`、`code/frontend/src/README.md`；
 5. `code/go-backend/README.md`（Go 分层、命令、契约兼容点）；
-6. 涉及 UI 时读 `开发文档/15-完整设计Token规则.md`。
+6. 涉及 UI 时读 `开发文档/15-完整设计Token规则.md`；
+7. 涉及测试时读 `code/tests/README.md`、`code/tests/test-plan.md`、`code/tests/AGENTS.md`。
 
 ### 10.2 动手前
 
@@ -464,7 +479,8 @@ node report.mjs                  # 只重跑单元层（go test / node --test / 
 - [ ] 8095 首页/地图/搜索/详情/社区/AI/我的/后台可打开；
 - [ ] `/api/health` 200；
 - [ ] `verify:ui` 0 违规；`lint` / `build` 通过；
-- [ ] `full-smoke` 124/124、`api-integration` 37/37、`e2e-verify` 11/11；
+- [ ] `full-smoke` 125/125、`api-integration` 37/37、`api-negative` 46/46、`concurrency` 12/12、`ui-smoke` 10/10、`e2e-verify` 11/11（一键 `bash code/tests/run-all.sh` → 总计 576/576）；
+- [ ] CI `.github/workflows/tests.yml` 的 unit 与 integration 两层通过；
 - [ ] 关键页面移动端 390 / 平板 768 / 桌面 1280 无横向溢出、无 JS 报错；
 - [ ] 地图图片、封面、头像正常；悬浮 AI 不遮挡底部导航；
 - [ ] OpenAPI 202 条与 03 文档口径一致。
@@ -495,6 +511,8 @@ node report.mjs                  # 只重跑单元层（go test / node --test / 
 
 | 想知道 | 看 |
 |--|--|
+| AI 快速接手（10 分钟） | `AI-START-HERE.md`；Claude Code 入口 `CLAUDE.md` |
+| 子目录局部约定 | `code/go-backend/AGENTS.md`、`code/frontend/AGENTS.md`、`code/tests/AGENTS.md` |
 | 第一次跑起来 | `开发文档/01-快速上手.md` |
 | 团队成员 / GitHub / 邮箱 / 分工 | `TEAM.md` |
 | 整体架构/请求流 | `开发文档/02-架构总览.md` |
@@ -505,7 +523,9 @@ node report.mjs                  # 只重跑单元层（go test / node --test / 
 | 前端编码规范 | `开发文档/07-前端开发规范.md` |
 | 常见坑 | `开发文档/08-常见坑与排查.md` |
 | 真实请求/响应示例 | `开发文档/09-接口示例速查.md` |
-| 测试结果与真 bug | `开发文档/10-全量功能测试报告.md` |
+| 测试结果、用例表、缺陷清单 | `code/tests/README.md`、`code/tests/test-plan.md`、`code/tests/测试规范-大福食刻适配版.md`、`code/tests/report/SUMMARY.md` |
+| CI 与提交守卫 | `.github/workflows/tests.yml`、`.githooks/pre-commit`、`tools/git-setup.ps1` |
+| 测试结果与真 bug（历史基线） | `开发文档/10-全量功能测试报告.md` |
 | 间距/字号/圆角/控件/图标 token | `开发文档/12`、`13`、`14`、`15` |
 | 关注粉丝与用户搜索（历史变更） | `开发文档/变更记录/16-关注粉丝与用户搜索.md` |
 | AI 页界面精简与悬浮入口（历史变更） | `开发文档/变更记录/17-AI助手页界面精简.md` |
@@ -536,6 +556,6 @@ node report.mjs                  # 只重跑单元层（go test / node --test / 
 
 ---
 
-> **最后更新**：2026-12-16
-> **维护约定**：代码结构、默认后端、端口、测试数量、交付边界发生变化时，先改本文，
+> **最后更新**：2026-12-27
+> **维护约定**：代码结构、默认后端、端口、测试数量、交付边界发生变化时，先改本文与 `AI-START-HERE.md`，
 > 再改对应专题文档；本文是所有人（和 AI）进入项目的第一个文件。
