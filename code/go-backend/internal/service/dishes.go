@@ -224,7 +224,7 @@ func (s *ContentService) DishDetail(id int64) (map[string]interface{}, error) {
 	// 首评实拍兜底封面
 	firstImg, err := s.db.QueryOne(
 		`SELECT object_key FROM review_image ri JOIN review r ON r.id = ri.review_id
-         WHERE r.subject_type = 0 AND r.subject_id = ? AND ri.status = 0 LIMIT 1`, id)
+         WHERE r.subject_type = 0 AND r.subject_id = ? AND r.status = 0 AND ri.status = 0 ORDER BY ri.id LIMIT 1`, id)
 	if err != nil {
 		return nil, err
 	}

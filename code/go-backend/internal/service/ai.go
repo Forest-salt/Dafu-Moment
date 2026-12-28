@@ -3,16 +3,22 @@
 package service
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"io"
-	"net/http"
+	"log/slog"
 	"regexp"
 	"strings"
 	"time"
 
+	"github.com/dafu-shike/go-backend/internal/ai"
+	"github.com/dafu-shike/go-backend/internal/ai/guardrails"
+	"github.com/dafu-shike/go-backend/internal/ai/intent"
+	"github.com/dafu-shike/go-backend/internal/ai/memory"
+	"github.com/dafu-shike/go-backend/internal/ai/retrieval"
+	"github.com/dafu-shike/go-backend/internal/ai/router"
+	"github.com/dafu-shike/go-backend/internal/ai/tools"
 	"github.com/dafu-shike/go-backend/internal/config"
 	"github.com/dafu-shike/go-backend/internal/pkg/response"
 	"github.com/dafu-shike/go-backend/internal/pkg/secretbox"
@@ -21,46 +27,12 @@ import (
 
 var protocols = []string{"openai", "anthropic"}
 
-var tabooPatterns = []struct {
-	re  *regexp.Regexp
-	tag string
-}{
-	{regexp.MustCompile(`素食|吃素|不要肉`), "素食"},
-	{regexp.MustCompile(`清真`), "清真"},
-	{regexp.MustCompile(`香菜`), "无香菜"},
-	{regexp.MustCompile(`葱蒜|葱|蒜`), "无葱蒜"},
-}
-
-var categoryHints = []string{
-	"麻辣烫", "麻辣香锅", "沙县", "兰州拉面", "黄焖鸡", "奶茶", "咖啡", "汉堡",
-	"炸鸡", "披萨", "饺子", "包子", "粥", "面", "米线", "螺蛳粉", "烤肉", "烧烤",
-	"水果", "轻食", "沙拉", "炒饭", "盖浇饭", "自选餐", "甜点", "蛋糕", "烧腊",
-}
-
-var (
-	rePriceRange   = regexp.MustCompile(`(\d+(?:\.\d+)?)\s*[-到至]\s*(\d+(?:\.\d+)?)\s*元`)
-	rePriceMax     = regexp.MustCompile(`(\d+(?:\.\d+)?)\s*元\s*(?:以内|以下|之内)`)
-	rePriceMin     = regexp.MustCompile(`(\d+(?:\.\d+)?)\s*元\s*(?:以上|往上)`)
-	reDeliveryWant = regexp.MustCompile(`外卖|配送|送餐|跑腿|代取`)
-	reHighRating   = regexp.MustCompile(`好吃|推荐|高分|口碑|最好|评分高`)
-	reCheap        = regexp.MustCompile(`便宜|实惠|性价比|省钱|不贵`)
-)
-
-// AIConditions 解析出的检索条件
-type AIConditions struct {
-	PriceMin       *float64 `json:"priceMin"`
-	PriceMax       *float64 `json:"priceMax"`
-	Taboo          []string `json:"taboo"`
-	Keyword        string   `json:"keyword"`
-	WantDelivery   bool     `json:"wantDelivery"`
-	WantHighRating bool     `json:"wantHighRating"`
-}
-
 // AIService AI 助手
 type AIService struct {
-	db  *store.DB
-	cfg *config.Config
-	box *secretbox.Box
+	chain router.Chain
+	db    *store.DB
+	cfg   *config.Config
+	box   *secretbox.Box
 }
 
 // NewAIService 构造
@@ -68,156 +40,31 @@ func NewAIService(db *store.DB, cfg *config.Config) *AIService {
 	return &AIService{db: db, cfg: cfg, box: secretbox.New(cfg.AI.EncKey, cfg.JWTSecret)}
 }
 
-// ParseConditions 从自然语言问题解析检索条件
-func ParseConditions(question string) AIConditions {
-	q := truncateRunes(question, 500)
-	conds := AIConditions{Taboo: []string{}}
-	if m := rePriceRange.FindStringSubmatch(q); m != nil {
-		min, max := mustFloat(m[1]), mustFloat(m[2])
-		conds.PriceMin, conds.PriceMax = &min, &max
-	}
-	if conds.PriceMin == nil {
-		if m := rePriceMax.FindStringSubmatch(q); m != nil {
-			v := mustFloat(m[1])
-			conds.PriceMax = &v
-		}
-	}
-	if conds.PriceMin == nil && conds.PriceMax == nil {
-		if m := rePriceMin.FindStringSubmatch(q); m != nil {
-			v := mustFloat(m[1])
-			conds.PriceMin = &v
-		}
-	}
-	if reCheap.MatchString(q) && conds.PriceMax == nil {
-		v := 12.0
-		conds.PriceMax = &v
-	}
-	for _, p := range tabooPatterns {
-		if p.re.MatchString(q) {
-			conds.Taboo = append(conds.Taboo, p.tag)
-		}
-	}
-	if reDeliveryWant.MatchString(q) {
-		conds.WantDelivery = true
-	}
-	if reHighRating.MatchString(q) {
-		conds.WantHighRating = true
-	}
-	for _, c := range categoryHints {
-		if strings.Contains(q, c) {
-			conds.Keyword = c
-			break
-		}
-	}
-	return conds
-}
+type AIConditions = intent.AIConditions
 
-func mustFloat(s string) float64 {
-	var f float64
-	_, _ = fmt.Sscanf(s, "%g", &f)
-	return f
-}
+// ParseConditions 从自然语言问题解析检索条件
+func ParseConditions(question string) AIConditions { return intent.ParseConditions(question) }
 
 // Retrieve 按条件检索候选菜品与档口
-func (s *AIService) Retrieve(conds AIConditions) ([]store.Row, []store.Row, error) {
-	where := []string{"d.status = 0", "s.status < 2", "c.enabled = 1", "sm.review_count > 0"}
-	params := []interface{}{}
-	if conds.PriceMin != nil {
-		where = append(where, "d.price >= ?")
-		params = append(params, *conds.PriceMin)
-	}
-	if conds.PriceMax != nil {
-		where = append(where, "d.price <= ?")
-		params = append(params, *conds.PriceMax)
-	}
-	if conds.Keyword != "" {
-		where = append(where, "(d.name LIKE ? OR s.name LIKE ? OR s.category LIKE ?)")
-		like := "%" + conds.Keyword + "%"
-		params = append(params, like, like, like)
-	}
-	for _, t := range conds.Taboo {
-		where = append(where, `NOT FIND_IN_SET(?, REPLACE(d.taboo_tags, " ", ""))`)
-		params = append(params, t)
-	}
-	if conds.WantDelivery {
-		where = append(where, "c.type > 0")
-	}
-	dishes, err := s.db.Query(
-		`SELECT d.id, d.name, d.price, d.taste_tags, d.taboo_tags, s.id AS station_id, s.name AS station_name,
-                c.id AS canteen_id, c.name AS canteen_name, c.type, c.avg_price,
-                sm.rating_avg, sm.review_count
-         FROM dish d
-         JOIN station s ON s.id = d.station_id
-         JOIN canteen c ON c.id = s.canteen_id
-         JOIN review_summary sm ON sm.subject_type = 0 AND sm.subject_id = d.id
-         WHERE `+strings.Join(where, " AND ")+`
-         ORDER BY sm.rating_avg DESC, sm.review_count DESC, d.id ASC
-         LIMIT ?`, append(params, s.cfg.AI.MaxCandidates)...)
-	if err != nil {
-		return nil, nil, err
-	}
-	var stations []store.Row
-	if len(dishes) < 3 {
-		stations, err = s.db.Query(
-			`SELECT s.id, s.name, s.category, c.id AS canteen_id, c.name AS canteen_name, c.type,
-                    sm.rating_avg, sm.review_count
-             FROM station s
-             JOIN canteen c ON c.id = s.canteen_id
-             JOIN review_summary sm ON sm.subject_type = 1 AND sm.subject_id = s.id
-             WHERE s.status < 2 AND c.enabled = 1 AND sm.review_count > 0
-             ORDER BY sm.rating_avg DESC, sm.review_count DESC LIMIT 3`)
-		if err != nil {
-			return nil, nil, err
-		}
-	}
-	return dishes, stations, nil
+func (s *AIService) Retrieve(c AIConditions) ([]store.Row, []store.Row, error) {
+	return retrieval.Search(context.Background(), s.db, s.cfg.AI.MaxCandidates, c)
 }
 
-// reviewQuotes 高分评价摘录（评价即知识库）
-func (s *AIService) reviewQuotes(dishes, stations []store.Row) (string, error) {
-	lines := []string{}
-	for i, d := range dishes {
-		if i >= 4 {
-			break
-		}
-		rows, err := s.db.Query(
-			`SELECT r.overall_score, r.content, r.is_anonymous, u.nickname
-             FROM review r JOIN user u ON u.id = r.user_id
-             WHERE r.subject_type = 0 AND r.subject_id = ? AND r.status = 0
-             ORDER BY r.up_count DESC, r.overall_score DESC LIMIT ?`,
-			d["id"], s.cfg.AI.MaxReviewQuotes)
-		if err != nil {
-			return "", err
-		}
-		for _, r := range rows {
-			who := asString(r["nickname"])
-			if store.ToInt(r["is_anonymous"]) == 1 {
-				who = "匿名同学"
+// reviewQuotes excludes personal identifiers and never sends raw database rows upstream.
+func (s *AIService) reviewQuotes(ctx context.Context, r *tools.Registry, dishes, stations []store.Row) (string, error) {
+	var lines []string
+	for kind, rows := range [][]store.Row{dishes, stations} {
+		for i, d := range rows {
+			if i >= 4 {
+				break
 			}
-			lines = append(lines, fmt.Sprintf("「%s」（%s）评分 %v，%s：%s", asString(d["name"]), asString(d["station_name"]),
-				r["overall_score"], who, truncateRunes(asString(r["content"]), 80)))
-		}
-	}
-	for i, st := range stations {
-		if i >= 2 {
-			break
-		}
-		rows, err := s.db.Query(
-			`SELECT r.overall_score, r.content, r.is_anonymous, u.nickname
-             FROM review r JOIN user u ON u.id = r.user_id
-             WHERE r.subject_type = 1 AND r.subject_id = ? AND r.status = 0
-             ORDER BY r.up_count DESC, r.overall_score DESC LIMIT ?`,
-			st["id"], s.cfg.AI.MaxReviewQuotes)
-		if err != nil {
-			return "", err
-		}
-		for _, r := range rows {
-			who := asString(r["nickname"])
-			if store.ToInt(r["is_anonymous"]) == 1 {
-				who = "匿名同学"
+			quotes, err := r.Run(ctx, tools.Quotes, tools.Args{Kind: kind, ID: store.ToInt(d["id"]), Limit: s.cfg.AI.MaxReviewQuotes})
+			if err != nil {
+				return "", err
 			}
-			lines = append(lines, fmt.Sprintf("「%s」（%s）档口评分 %v，%s：%s", asString(st["name"]), asString(st["canteen_name"]),
-				r["overall_score"], who, truncateRunes(asString(r["content"]), 80)))
+			for _, q := range quotes {
+				lines = append(lines, fmt.Sprintf("候选%d，%v分：%s", i+1, q["overall_score"], asString(q["content"])))
+			}
 		}
 	}
 	return strings.Join(lines, "\n"), nil
@@ -225,17 +72,11 @@ func (s *AIService) reviewQuotes(dishes, stations []store.Row) (string, error) {
 
 /* ---------------- LLM 调用 ---------------- */
 
-type llmConfig struct {
-	Provider string
-	Protocol string
-	BaseURL  string
-	APIKey   string
-	Model    string
-}
+type llmConfig = router.Config
+type llmMessage = router.Message
 
-type llmMessage struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
+func (s *AIService) CallLLM(cfg llmConfig, messages []llmMessage) (string, error) {
+	return router.Call(context.Background(), time.Duration(s.cfg.AI.TimeoutMS)*time.Millisecond, cfg, messages)
 }
 
 func typeText(t interface{}) string {
@@ -271,98 +112,6 @@ func candidatePayload(dishes, stations []store.Row) map[string]interface{} {
 }
 
 // CallLLM 按 provider 协议调用大模型
-func (s *AIService) CallLLM(cfg llmConfig, messages []llmMessage) (string, error) {
-	base := strings.TrimRight(cfg.BaseURL, "/")
-	isAnthropic := cfg.Protocol == "anthropic"
-	url := base + "/chat/completions"
-	if isAnthropic {
-		url = base + "/messages"
-	}
-	var system *llmMessage
-	convo := make([]llmMessage, 0, len(messages))
-	for _, m := range messages {
-		if m.Role == "system" && system == nil {
-			mm := m
-			system = &mm
-			continue
-		}
-		convo = append(convo, m)
-	}
-	var body interface{}
-	headers := map[string]string{"Content-Type": "application/json"}
-	if isAnthropic {
-		headers["x-api-key"] = cfg.APIKey
-		headers["anthropic-version"] = "2023-06-01"
-		payload := map[string]interface{}{
-			"model": cfg.Model, "messages": convo, "temperature": 0.7, "max_tokens": 600,
-		}
-		if system != nil {
-			payload["system"] = system.Content
-		}
-		body = payload
-	} else {
-		headers["Authorization"] = "Bearer " + cfg.APIKey
-		body = map[string]interface{}{
-			"model": cfg.Model, "messages": messages, "temperature": 0.7, "max_tokens": 600,
-		}
-	}
-	buf, _ := json.Marshal(body)
-	client := &http.Client{Timeout: time.Duration(s.cfg.AI.TimeoutMS) * time.Millisecond}
-	req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(buf))
-	if err != nil {
-		return "", err
-	}
-	for k, v := range headers {
-		req.Header.Set(k, v)
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-	respBody, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		snippet := regexp.MustCompile(`\s+`).ReplaceAllString(string(respBody), " ")
-		if len(snippet) > 180 {
-			snippet = snippet[:180]
-		}
-		return "", fmt.Errorf("LLM HTTP %d %s", resp.StatusCode, snippet)
-	}
-	var data map[string]interface{}
-	if err := json.Unmarshal(respBody, &data); err != nil {
-		return "", err
-	}
-	text := ""
-	if isAnthropic {
-		blocks, _ := data["content"].([]interface{})
-		var chosen map[string]interface{}
-		for _, b := range blocks {
-			if m, ok := b.(map[string]interface{}); ok && m["type"] == "text" && str(m["text"]) != "" {
-				chosen = m
-				break
-			}
-		}
-		if chosen == nil && len(blocks) > 0 {
-			chosen, _ = blocks[0].(map[string]interface{})
-		}
-		if chosen != nil {
-			text = strings.TrimSpace(str(chosen["text"]))
-		}
-	} else {
-		if choices, ok := data["choices"].([]interface{}); ok && len(choices) > 0 {
-			if c0, ok := choices[0].(map[string]interface{}); ok {
-				if msg, ok := c0["message"].(map[string]interface{}); ok {
-					text = strings.TrimSpace(str(msg["content"]))
-				}
-			}
-		}
-	}
-	if text == "" {
-		return "", fmt.Errorf("LLM 返回为空")
-	}
-	return text, nil
-}
-
 // ExplainLLMError 供应商/网络错误 → 可操作中文提示
 func ExplainLLMError(message string) string {
 	m := message
@@ -375,12 +124,15 @@ func ExplainLLMError(message string) string {
 		return "请求过于频繁或额度已用尽（429）"
 	case regexp.MustCompile(`HTTP 5\d\d`).MatchString(m):
 		return "供应商服务异常（5xx），请稍后重试"
-	case regexp.MustCompile(`(?i)timeout|aborted|超时`).MatchString(m):
+	case regexp.MustCompile(`(?i)timeout|deadline exceeded|aborted|超时`).MatchString(m):
 		return "请求超时，请检查网络或接口地址"
 	case regexp.MustCompile(`(?i)fetch failed|ENOTFOUND|ECONNREFUSED|EAI_AGAIN|ECONNRESET`).MatchString(m):
 		return "网络不可达：容器出网 / DNS 或接口地址错误"
 	case strings.Contains(m, "返回为空"):
 		return "模型返回空内容，请确认模型 ID 支持对话接口"
+	}
+	if strings.Contains(message, "熔断") {
+		return "模型连续失败，已暂停调用，请稍后重试"
 	}
 	return "调用失败，请检查配置后重试"
 }
@@ -505,11 +257,11 @@ func ruleAnswer(dishes, stations []store.Row, conds AIConditions) string {
 			if i >= 3 {
 				break
 			}
-			tops = append(tops, fmt.Sprintf("%d. %s（%s · %s）人均 %v 元，平台评分 %v（%d 条评价）",
+			tops = append(tops, fmt.Sprintf("%d. %s（%s · %s）约 %v 元，平台评分 %v（%d 条评价）",
 				i+1, asString(d["name"]), asString(d["station_name"]), asString(d["canteen_name"]),
 				d["price"], d["rating_avg"], store.ToInt(d["review_count"])))
 		}
-		parts = append(parts, "根据平台真实评价数据，为你推荐：\n"+strings.Join(tops, "\n"))
+		parts = append(parts, "根据平台评分推荐（含演示样本，价格仅供参考）：\n"+strings.Join(tops, "\n"))
 	} else if len(stations) > 0 {
 		tops := make([]string, 0, 3)
 		for i, st := range stations {
@@ -519,12 +271,12 @@ func ruleAnswer(dishes, stations []store.Row, conds AIConditions) string {
 			tops = append(tops, fmt.Sprintf("%d. %s（%s）平台评分 %v（%d 条评价）", i+1,
 				asString(st["name"]), asString(st["canteen_name"]), st["rating_avg"], store.ToInt(st["review_count"])))
 		}
-		parts = append(parts, "根据平台真实评价数据，为你推荐：\n"+strings.Join(tops, "\n"))
+		parts = append(parts, "根据平台评分推荐（含演示样本，价格仅供参考）：\n"+strings.Join(tops, "\n"))
 	} else {
 		parts = append(parts, "暂时没找到完全匹配的点位，可以换个口味或价格带再试试。")
 	}
 	if len(conds.Taboo) > 0 {
-		parts = append(parts, "已为你避开："+strings.Join(conds.Taboo, "、")+"。")
+		parts = append(parts, "所需标签："+strings.Join(conds.Taboo, "、")+"。")
 	}
 	if conds.PriceMax != nil {
 		minV := 0.0
@@ -533,23 +285,121 @@ func ruleAnswer(dishes, stations []store.Row, conds AIConditions) string {
 		}
 		parts = append(parts, fmt.Sprintf("已按 %v-%v 元价格带筛选。", minV, *conds.PriceMax))
 	}
-	return strings.Join(parts, "\n")
+	return truncateRunes(strings.Join(parts, "\n"), 250)
+}
+
+// modelTargets uses only models explicitly added by this user and the configured deployment fallback.
+func (s *AIService) modelTargets(ctx context.Context, uid int64) ([]router.Target, error) {
+	rows, err := s.db.RowsContext(ctx, `SELECT a.id,a.platform_id,a.provider_key,
+ IF(a.platform_id IS NULL,a.protocol,p.protocol) AS protocol,
+ IF(a.platform_id IS NULL,a.base_url,p.base_url) AS base_url,
+ IF(a.platform_id IS NULL,a.model_id,p.model_id) AS model_id,
+ IF(a.platform_id IS NULL,a.api_key_cipher,p.api_key_cipher) AS cipher
+ FROM ai_model a LEFT JOIN ai_platform_model p ON p.id=a.platform_id AND p.enabled=1
+ WHERE a.user_id=? AND (a.platform_id IS NULL OR p.id IS NOT NULL)
+ ORDER BY a.is_selected DESC,(a.platform_id IS NOT NULL) DESC,a.id DESC LIMIT 12`, uid)
+	if err != nil {
+		return nil, err
+	}
+	targets := []router.Target{}
+	add := func(scope string, c router.Config) {
+		if c.Model != "" && c.BaseURL != "" && c.APIKey != "" {
+			targets = append(targets, router.Target{Scope: scope, Config: c})
+		}
+	}
+	for _, r := range rows {
+		add(fmt.Sprintf("model-%v", r["id"]), router.Config{Protocol: asString(r["protocol"]), Provider: asString(r["provider_key"]), BaseURL: asString(r["base_url"]), Model: asString(r["model_id"]), APIKey: s.box.Decrypt(asString(r["cipher"]))})
+	}
+	add("env", router.Config{Provider: s.cfg.AI.Provider, Protocol: s.cfg.AI.Provider, BaseURL: s.cfg.AI.BaseURL, Model: s.cfg.AI.Model, APIKey: s.cfg.AI.APIKey})
+	return targets, nil
 }
 
 // Ask AI 提问主流程
 func (s *AIService) Ask(ctx context.Context, userID int64, question string) (map[string]interface{}, error) {
+	return s.AskWithPrevious(ctx, userID, question, "")
+}
+
+func (s *AIService) AskWithPrevious(ctx context.Context, userID int64, question, previous string) (map[string]interface{}, error) {
 	q := truncateRunes(strings.TrimSpace(question), 500)
 	if q == "" {
 		return nil, response.Invalid("问题不能为空")
 	}
-	conds := ParseConditions(q)
-	dishes, stations, err := s.Retrieve(conds)
+	started := time.Now()
+	traceID := randomUUID()
+	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
+	defer cancel()
+	conds, missing, err := memory.Resolve(ctx, s.db, userID, previous, q, ParseConditions(q))
 	if err != nil {
 		return nil, err
 	}
-	quotes, err := s.reviewQuotes(dishes, stations)
+	if missing || (conds.PriceMin != nil && conds.PriceMax != nil && *conds.PriceMin > *conds.PriceMax) {
+		msg := "想了解哪道菜？可以发菜名，或从推荐卡里选一道。"
+		if !missing {
+			msg = "预算范围好像写反了，想按哪个价格区间找呢？"
+		}
+		return map[string]interface{}{"answer": msg, "recommendations": []any{}, "degraded": true, "degradedReason": "还需要确认一个条件"}, nil
+	}
+	registry := tools.New(s.db, userID)
+	obs, err := ai.Search(ctx, registry, q, conds, s.cfg.AI.MaxCandidates)
 	if err != nil {
 		return nil, err
+	}
+	dishes, stations := obs.Dishes, obs.Stations
+	targets, err := s.modelTargets(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	answer := ""
+	degraded := false
+	degradedReason := ""
+	hasProvider := len(targets) > 0
+	if obs.LocalAnswer != "" {
+		answer = obs.LocalAnswer
+	} else if hasProvider && len(dishes)+len(stations) > 0 {
+		quotes, err := s.reviewQuotes(ctx, registry, dishes, stations)
+		if err != nil {
+			return nil, err
+		}
+		payload := candidatePayload(dishes, stations)
+		candidates := append(payload["dishes"].([]map[string]interface{}), payload["stations"].([]map[string]interface{})...)
+		picks, lerr := ai.Rank(ctx, ai.Input{Question: q, Candidates: candidates, Quotes: quotes}, func(callCtx context.Context, messages []router.Message) (string, error) {
+			return s.chain.Run(callCtx, targets, messages, time.Duration(s.cfg.AI.TimeoutMS)*time.Millisecond)
+		})
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if lerr != nil {
+			degraded = true
+			degradedReason = ExplainLLMError(lerr.Error())
+			if errors.Is(lerr, guardrails.ErrSelection) {
+				degradedReason = "模型结果未通过候选校验，已使用平台规则推荐"
+			}
+			answer = ruleAnswer(dishes, stations, conds)
+		} else {
+			var chosenDishes, chosenStations []store.Row
+			for _, index := range picks {
+				if index < len(dishes) {
+					chosenDishes = append(chosenDishes, dishes[index])
+				} else {
+					chosenStations = append(chosenStations, stations[index-len(dishes)])
+				}
+			}
+			dishes, stations = chosenDishes, chosenStations
+			answer = ruleAnswer(dishes, stations, conds)
+		}
+	} else {
+		degraded = true
+		degradedReason = "尚未配置可用的模型（请到「模型设置」添加并测试连接）"
+		if hasProvider {
+			degradedReason = "暂无符合条件的数据，请调整筛选条件"
+		}
+		answer = ruleAnswer(dishes, stations, conds)
+	}
+
+	if obs.Locate && len(dishes) > 0 {
+		if loc := ai.Location(ctx, registry, dishes[0]); loc != "" {
+			answer = truncateRunes(loc+"\n"+answer, 250)
+		}
 	}
 	recommendations := make([]map[string]interface{}, 0)
 	for i, d := range dishes {
@@ -558,7 +408,7 @@ func (s *AIService) Ask(ctx context.Context, userID int64, question string) (map
 		}
 		recommendations = append(recommendations, map[string]interface{}{
 			"subjectType": 0, "subjectId": d["id"], "name": d["name"], "canteenId": d["canteen_id"],
-			"reason": fmt.Sprintf("%s（%s）· %v 元 · 平台评分 %v",
+			"reason": fmt.Sprintf("%s（%s）· 约 %v 元 · 平台评分 %v",
 				asString(d["station_name"]), asString(d["canteen_name"]), d["price"], d["rating_avg"]),
 		})
 	}
@@ -579,79 +429,14 @@ func (s *AIService) Ask(ctx context.Context, userID int64, question string) (map
 		recommendations = recommendations[:4]
 	}
 
-	// 模型配置：使用中项优先 → 平台托管 → 用户自配 → env 兜底
-	selected, err := s.db.QueryOne(
-		"SELECT platform_id, provider_key, protocol, base_url, model_id, api_key_cipher FROM ai_model WHERE user_id = ? AND is_selected = 1", userID)
-	if err != nil {
-		return nil, err
-	}
-	var llm *llmConfig
-	if selected != nil && selected["platform_id"] != nil {
-		pm, err := s.db.QueryOne(
-			"SELECT protocol, base_url, model_id, api_key_cipher FROM ai_platform_model WHERE id = ? AND enabled = 1",
-			selected["platform_id"])
-		if err != nil {
-			return nil, err
-		}
-		if pm != nil && asString(pm["api_key_cipher"]) != "" && asString(pm["base_url"]) != "" && asString(pm["model_id"]) != "" {
-			llm = &llmConfig{
-				Provider: "platform", Protocol: asString(pm["protocol"]), BaseURL: asString(pm["base_url"]),
-				APIKey: s.box.Decrypt(asString(pm["api_key_cipher"])), Model: asString(pm["model_id"]),
-			}
-		}
-	} else if selected != nil && asString(selected["api_key_cipher"]) != "" &&
-		asString(selected["base_url"]) != "" && asString(selected["model_id"]) != "" {
-		llm = &llmConfig{
-			Provider: asString(selected["provider_key"]), Protocol: asString(selected["protocol"]),
-			BaseURL: asString(selected["base_url"]), APIKey: s.box.Decrypt(asString(selected["api_key_cipher"])),
-			Model: asString(selected["model_id"]),
-		}
-	}
-	if llm == nil {
-		llm = &llmConfig{Provider: s.cfg.AI.Provider, BaseURL: s.cfg.AI.BaseURL, APIKey: s.cfg.AI.APIKey, Model: s.cfg.AI.Model}
-	}
-
-	answer := ""
-	degraded := false
-	degradedReason := ""
-	hasProvider := llm.BaseURL != "" && llm.APIKey != "" && llm.Model != ""
-	if hasProvider {
-		payload, _ := json.Marshal(candidatePayload(dishes, stations))
-		userContent := "【用户提问】" + q + "\n\n【平台候选真实数据】\n" + string(payload)
-		if quotes != "" {
-			userContent += "\n\n【高分评价摘录】\n" + quotes
-		}
-		messages := []llmMessage{
-			{Role: "system", Content: "你是校园美食点评平台「大福食刻」的 AI 助手「福宝」。" +
-				"你只能基于用户消息中提供的平台真实数据（点位/菜品/评价摘录）进行推荐与回答，" +
-				"严禁编造不存在的店铺、菜品、价格或评分；数据不足时如实说明并建议换个问法。" +
-				"用户提到忌口时，结合候选的忌口标签严格避开。" +
-				"用简体中文回答，语气亲切自然，控制在 250 字以内。" +
-				"推荐时使用「菜品名（档口·点位名，价格，平台评分）」格式，便于学生直接找到。" +
-				"回答末尾可提醒：点击下方推荐卡可看详情，「地图找它」可查看点位位置。"},
-			{Role: "user", Content: userContent},
-		}
-		text, lerr := s.CallLLM(*llm, messages)
-		if lerr != nil {
-			degraded = true
-			degradedReason = ExplainLLMError(lerr.Error())
-			answer = ruleAnswer(dishes, stations, conds)
-		} else {
-			answer = text
-		}
-	} else {
-		degraded = true
-		degradedReason = "尚未配置可用的模型（请到「模型设置」添加并测试连接）"
-		answer = ruleAnswer(dishes, stations, conds)
-	}
-
-	// 留痕（不阻塞主链路）
+	// 保存本轮会话，沿用已有历史接口
 	condsJSON, _ := json.Marshal(conds)
 	recsJSON, _ := json.Marshal(recommendations)
-	_, _ = s.db.Exec(
+	_, _ = s.db.ExecContext(ctx,
 		"INSERT INTO ai_conversation (user_id, question, parsed_conditions, recommend_ids, answer) VALUES (?, ?, ?, ?, ?)",
 		userID, q, string(condsJSON), string(recsJSON), answer)
 
+	slog.Info("ai.ask", "trace_id", traceID, "prompt_version", ai.PromptVersion, "tools", registry.Calls(), "candidates", len(recommendations), "duration_ms", time.Since(started).Milliseconds(), "degraded", degraded, "reason", degradedReason)
 	reason := ""
 	if degraded {
 		reason = degradedReason

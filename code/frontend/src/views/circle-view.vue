@@ -73,7 +73,7 @@
     </div>
     <!-- 移动端发动态：底部导航栏上方居中的圆形悬浮按钮 -->
     <button class="fab-publish" aria-label="发动态" @click="go_publish">
-      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
     </button>
   </div>
 </template>
@@ -445,19 +445,14 @@ button { font-family:inherit; }
 /* 移动端 */
 @media(max-width:768px) {
     .circle-page { max-width:680px; padding:0 var(--sp-3) var(--space-88); }
-    /* 排序与发动态拆成两行：排序独占一行，发动态在下一行靠右，不再互相挤压 */
+    /* 排序独占一行；发动态改底部居中圆形悬浮按钮，原右上角按钮隐藏 */
     .sort-row { flex-direction:column; align-items:stretch; gap:var(--sp-3); padding:var(--sp-3) 0 var(--sp-3); }
     .sort-tabs { justify-content:flex-start; }
-    .write-review {
-        position:static; transform:none; align-self:flex-end;
-        height:var(--control-height-sm); padding:0 var(--sp-3); font-size:var(--text-xs);
-    }
-    /* 发动态改用底部居中的圆形悬浮按钮，原右上角按钮隐藏 */
     .write-review { display:none; }
     .fab-publish {
         display:flex; align-items:center; justify-content:center;
         position:fixed; left:50%; bottom:calc(87px + env(safe-area-inset-bottom)); transform:translateX(-50%);
-        width:52px; height:52px; border-radius:50%; border:0; padding:0;
+        width:52px; height:52px; border-radius:var(--radius-circle); border:0; padding:0;
         background:var(--brand); color:var(--paper);
         box-shadow:0 8px 20px rgba(201,138,30,.38);
         z-index:150; cursor:pointer;
@@ -479,5 +474,12 @@ button { font-family:inherit; }
     .sort-tabs button { padding:var(--sp-2) var(--sp-3); }
     .write-review { font-size:var(--text-xs); padding:0 var(--sp-3); gap:var(--sp-1); }
     .write-review svg { width:var(--icon-sm); height:var(--icon-sm); }
+}
+/* 保持原配色与圆角，给高频操作留足触控空间。 */
+@media (max-width: 1024px) {
+    .sort-tabs button, .write-review, .ref-item, .like, .feed-warning button, .card-title, .fab-publish {
+        min-height: var(--control-height-md);
+        min-width: var(--control-height-md);
+    }
 }
 </style>

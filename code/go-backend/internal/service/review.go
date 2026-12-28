@@ -318,49 +318,55 @@ func (s *ReviewService) Vote(ctx context.Context, userID, reviewID int64, desire
 }
 
 // ToggleLike 点赞 toggle：未赞 → 赞并 +1；已赞 → 取消并 -1
+// 并发安全：同一评价的点赞串行化（行锁），like_count 以 review_like 真实计数回写，
+// 避免并发 toggle 把计数改乱或触发唯一键/死锁导致 500。
 func (s *ReviewService) ToggleLike(userID, reviewID int64) (map[string]interface{}, error) {
-	r, err := s.db.QueryOne("SELECT id, user_id, like_count FROM review WHERE id = ?", reviewID)
+	tx, err := s.db.BeginTx(context.Background())
 	if err != nil {
 		return nil, err
 	}
-	if r == nil {
+	var authorID int64
+	var likeCount int
+	if err := tx.QueryRowContext(context.Background(),
+		"SELECT user_id, like_count FROM review WHERE id = ? FOR UPDATE", reviewID).Scan(&authorID, &likeCount); err != nil {
+		_ = tx.Rollback()
 		return nil, response.NotFound("评价不存在")
 	}
-	res, err := s.db.Exec("INSERT IGNORE INTO review_like (user_id, review_id) VALUES (?, ?)", userID, reviewID)
+	res, err := tx.ExecContext(context.Background(),
+		"INSERT IGNORE INTO review_like (user_id, review_id) VALUES (?, ?)", userID, reviewID)
 	if err != nil {
+		_ = tx.Rollback()
 		return nil, err
 	}
 	affected, _ := res.RowsAffected()
 	liked := affected > 0
-	if liked {
-		if _, err := s.db.Exec("UPDATE review SET like_count = like_count + 1 WHERE id = ?", reviewID); err != nil {
-			return nil, err
-		}
-		if store.ToInt(r["user_id"]) != int(userID) {
-			liker, _ := s.db.QueryOne("SELECT nickname FROM `user` WHERE id = ?", userID)
-			nickname := "有同学"
-			if liker != nil {
-				nickname = asString(liker["nickname"])
-			}
-			authorID := int64(store.ToInt(r["user_id"]))
-			_ = CreateNotification(s.db, authorID, "like", "收到新的点赞",
-				nickname+" 赞了你的评价", "review", reviewID)
-		}
-	} else {
-		if _, err := s.db.Exec("DELETE FROM review_like WHERE user_id = ? AND review_id = ?", userID, reviewID); err != nil {
-			return nil, err
-		}
-		if _, err := s.db.Exec("UPDATE review SET like_count = GREATEST(0, like_count - 1) WHERE id = ?", reviewID); err != nil {
+	if !liked {
+		if _, err := tx.ExecContext(context.Background(),
+			"DELETE FROM review_like WHERE user_id = ? AND review_id = ?", userID, reviewID); err != nil {
+			_ = tx.Rollback()
 			return nil, err
 		}
 	}
-	fresh, err := s.db.QueryOne("SELECT like_count FROM review WHERE id = ?", reviewID)
-	if err != nil {
+	if err := tx.QueryRowContext(context.Background(),
+		"SELECT COUNT(*) FROM review_like WHERE review_id = ?", reviewID).Scan(&likeCount); err != nil {
+		_ = tx.Rollback()
 		return nil, err
 	}
-	likeCount := 0
-	if fresh != nil {
-		likeCount = store.ToInt(fresh["like_count"])
+	if _, err := tx.ExecContext(context.Background(),
+		"UPDATE review SET like_count = ? WHERE id = ?", likeCount, reviewID); err != nil {
+		_ = tx.Rollback()
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	if liked && authorID != userID {
+		nickname := "有同学"
+		if liker, _ := s.db.QueryOne("SELECT nickname FROM `user` WHERE id = ?", userID); liker != nil {
+			nickname = asString(liker["nickname"])
+		}
+		_ = CreateNotification(s.db, authorID, "like", "收到新的点赞",
+			nickname+" 赞了你的评价", "review", reviewID)
 	}
 	return map[string]interface{}{"liked": liked, "likeCount": likeCount}, nil
 }
@@ -439,7 +445,7 @@ func (s *ReviewService) ListReviews(subjectType, subjectID interface{}, sort str
 	query := `SELECT r.id, r.user_id, r.overall_score, r.dimension_scores, r.content, r.is_anonymous,
                 r.tags, r.status, r.status_reason, r.up_count, r.down_count, r.like_count, ` + likedSelect + `, r.created_at,
                 u.nickname, u.avatar, u.avatar_object_key,
-                (SELECT GROUP_CONCAT(object_key) FROM review_image WHERE review_id = r.id AND status = 0) AS images,
+                (SELECT GROUP_CONCAT(DISTINCT object_key ORDER BY id) FROM review_image WHERE review_id = r.id AND status = 0) AS images,
                 (SELECT CONCAT(rr.user_id, '|', rr.content, '|', rr.created_at, '|', u2.nickname)
                    FROM review_reply rr JOIN user u2 ON u2.id = rr.user_id
                   WHERE rr.review_id = r.id LIMIT 1) AS reply
@@ -471,7 +477,7 @@ func (s *ReviewService) MyReviews(userID int64) ([]map[string]interface{}, error
             CASE r.subject_type WHEN 0 THEN (SELECT name FROM dish WHERE id = r.subject_id)
                                 WHEN 1 THEN (SELECT name FROM station WHERE id = r.subject_id)
                                 ELSE (SELECT name FROM canteen WHERE id = r.subject_id) END AS subject_name,
-            (SELECT GROUP_CONCAT(object_key) FROM review_image WHERE review_id = r.id AND status = 0) AS images
+            (SELECT GROUP_CONCAT(DISTINCT object_key ORDER BY id) FROM review_image WHERE review_id = r.id AND status = 0) AS images
          FROM review r WHERE r.user_id = ? ORDER BY r.created_at DESC LIMIT 200`, userID)
 	if err != nil {
 		return nil, err
@@ -515,7 +521,7 @@ func (s *ReviewService) ListUserReviews(userID int64, viewerID *int64, page, pag
                 CASE r.subject_type WHEN 0 THEN (SELECT name FROM dish WHERE id = r.subject_id)
                                     WHEN 1 THEN (SELECT name FROM station WHERE id = r.subject_id)
                                     ELSE (SELECT name FROM canteen WHERE id = r.subject_id) END AS subject_name,
-                (SELECT GROUP_CONCAT(object_key) FROM review_image WHERE review_id = r.id AND status = 0) AS images
+                (SELECT GROUP_CONCAT(DISTINCT object_key ORDER BY id) FROM review_image WHERE review_id = r.id AND status = 0) AS images
          FROM review r JOIN user u ON u.id = r.user_id
          WHERE r.user_id = ? AND r.status = 0
          ORDER BY r.created_at DESC
@@ -543,7 +549,7 @@ func (s *ReviewService) GetReview(id int64, viewerID *int64) (map[string]interfa
 	}
 	r, err := s.db.QueryOne(
 		`SELECT r.*, `+likedSelect+`, u.nickname, u.avatar, u.avatar_object_key,
-            (SELECT GROUP_CONCAT(object_key) FROM review_image WHERE review_id = r.id AND status = 0) AS images
+            (SELECT GROUP_CONCAT(DISTINCT object_key ORDER BY id) FROM review_image WHERE review_id = r.id AND status = 0) AS images
          FROM review r JOIN user u ON u.id = r.user_id WHERE r.id = ?`,
 		append(params, id)...)
 	if err != nil {

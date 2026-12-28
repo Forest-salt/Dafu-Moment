@@ -46,7 +46,7 @@
                     </div>
                 </template>
 
-                <div class="subhead">热门推荐<span>口碑越高越靠前</span></div>
+                <div class="subhead">热门推荐<span>评分含演示样本 · 图片仅供参考</span></div>
                 <div v-if="dish_rows.length" class="dishgrid">
                     <article v-for="d in dish_rows" :key="d.id" class="dishcard" role="button" tabindex="0" :aria-label="'查看：'+d.name" @click="go_dish(d)" @keydown.enter="go_dish(d)" @keydown.space.prevent="go_dish(d)">
                         <div class="dcover" :class="{ fallback: !d.img }">
@@ -59,7 +59,7 @@
                             <div class="dmeta">
                                 <span class="dscore">★ {{ fmt_score(d.score) }}</span>
                                 <span class="dcnt">{{ d.count ? d.count + ' 条' : '暂无点评' }}</span>
-                                <span v-if="d.price != null" class="dprice">¥{{ d.price }}</span>
+                                <span v-if="d.price != null" class="dprice">约¥{{ d.price }}</span>
                             </div>
                             <div v-if="d.tags.length" class="dtags">
                                 <span v-for="t in d.tags" :key="t">{{ t }}</span>

@@ -154,7 +154,7 @@ func (h *AIHandler) Ask(w http.ResponseWriter, r *http.Request) {
 	if err := decodeJSON(r, &b); err != nil {
 		b = map[string]interface{}{}
 	}
-	data, serr := h.svc.Ask(r.Context(), toInt64(u["id"]), strOrEmpty(b["question"]))
+	data, serr := h.svc.AskWithPrevious(r.Context(), toInt64(u["id"]), strOrEmpty(b["question"]), strOrEmpty(b["previousQuestion"]))
 	if serr != nil {
 		response.Fail(w, serr)
 		return
