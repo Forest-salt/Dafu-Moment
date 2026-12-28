@@ -24,8 +24,8 @@
         </header>
 
         <!-- 降级提示（AC24：AI 接口不可用或后端标记降级时展示；r89 追加具体原因，便于用户自查配置） -->
-        <div v-if="degraded" class="degrade-tip">
-            AI 暂不可用，已为你切换为热门推荐
+        <div v-if="degraded" role="status" class="degrade-tip">
+            {{ offline_reply ? '暂时无法连接福宝' : '当前使用平台规则推荐 · 含演示样本' }}
             <span v-if="degraded_reason" class="degrade-why">{{ degraded_reason }}</span>
         </div>
 
@@ -67,7 +67,7 @@
                 </div>
                 <!-- 每次回答结束，在回答下方给出一组快捷追问，点击即继续提问 -->
                 <div v-if="m.role === 'ai' && m.id === last_msg_id && !sending" class="quick quick-inline">
-                    <span v-for="q in QUICK_ASKS" :key="q" @click="quick_ask(q)">{{ q }}</span>
+                    <button type="button" v-for="q in QUICK_ASKS" :key="q" @click="quick_ask(q)">{{ q }}</button>
                 </div>
             </template>
             <div v-if="sending" class="msg ai">
@@ -374,6 +374,17 @@ const sending = ref(false);
 const degraded = ref(false);
 /** 降级原因（r89：后端回传的中文排障提示，展示在降级提示条内） */
 const degraded_reason = ref('');
+const offline_reply = ref(false);
+let chat_version = 0;
+
+function reset_chat_state() {
+    chat_version++;
+    sending.value = false;
+    draft.value = '';
+    degraded.value = false;
+    offline_reply.value = false;
+    degraded_reason.value = '';
+}
 const ask_input = ref(null);
 let msg_seq = 0;
 
@@ -729,6 +740,7 @@ function open_cfg_from_side() {
  * @param {{question: string, answer: string, recommendations: Array}} h
  */
 function view_history(h) {
+    reset_chat_state();
     messages.value = [
         { id: ++msg_seq, role: 'user', text: h.question },
         { id: ++msg_seq, role: 'ai', text: h.answer, recs: h.recommendations || [] },
@@ -741,6 +753,7 @@ function view_history(h) {
  * 开始新对话：清空聊天区只留欢迎语（历史记录不受影响）
  */
 function new_chat() {
+    reset_chat_state();
     messages.value = [
         { id: ++msg_seq, role: 'ai', text: '我是福宝，你的干饭小向导！今天想吃点什么？也可以点下面的快捷词～' },
     ];
@@ -878,12 +891,16 @@ async function do_ask() {
     }
     const question = draft.value.trim();
     if (!question || sending.value) return;
+    const previous_question = [...messages.value].reverse().find((m) => m.role === 'user')?.text;
     draft.value = '';
     messages.value.push({ id: ++msg_seq, role: 'user', text: question });
     scroll_bottom();
+    const version = chat_version;
     sending.value = true;
     try {
-        const data = await api_ai.ask(question);
+        const data = await api_ai.ask(question, previous_question);
+        if (version !== chat_version) return;
+        offline_reply.value = false;
         degraded.value = !!data.degraded;
         // r89：把后端的中文降级原因（密钥无效 / 404 / 超时 / 网络不可达）带回提示条
         degraded_reason.value = (data && data.degradedReason) || '';
@@ -892,16 +909,24 @@ async function do_ask() {
             text: data.answer || '（福宝没答上来，换个问法试试？）',
             recs: data.recommendations || [],
         });
-    } catch {
-        // AI 接口不可用 → 切换为按时段规则化热门推荐，并明确提示已降级
+    } catch (e) {
+        if (version !== chat_version) return;
+        offline_reply.value = true;
         degraded.value = true;
-        degraded_reason.value = '请求未完成：请检查网络，或到「模型设置」点「测试」确认配置可用';
-        const fb = await fallback_reply();
+        degraded_reason.value = '问题已保留，检查网络后可再次发送。';
+        if (!draft.value) draft.value = question;
+        // 热门项不具备价格或忌口依据，只在用户主动询问通用推荐时展示。
+        const fb = question === '今天吃什么' ? await fallback_reply() : {
+            text: '暂时无法核实这些条件，请稍后重试。', recs: [],
+        };
+        if (version !== chat_version) return;
         messages.value.push({ id: ++msg_seq, role: 'ai', text: fb.text, recs: fb.recs });
-        ElMessage.warning('AI 暂不可用，已为你切换为热门推荐');
+        if (!e?.toast_shown) ElMessage.warning('请求未完成，请稍后重试');
     } finally {
-        sending.value = false;
-        scroll_bottom();
+        if (version === chat_version) {
+            sending.value = false;
+            scroll_bottom();
+        }
     }
 }
 
@@ -951,10 +976,11 @@ onActivated(() => {
     if (uid !== session_uid) {
         // 首次进入或账号切换：重置会话，仅欢迎语引导（历史收进抽屉）
         session_uid = uid;
+        reset_chat_state();
+        hist_list.value = [];
         messages.value = [];
         msg_seq = 0;
-        degraded.value = false;
-        degraded_reason.value = '';
+
         // 带着已保存位置进入时，先引导再恢复位置（覆盖 boot 的滚底）
         const has_saved = sessionStorage.getItem(AI_SCROLL_KEY) !== null;
         boot_session().then(() => { if (has_saved) restore_scroll(); });
@@ -1108,12 +1134,14 @@ onUnmounted(() => {
 /* 与福宝气泡左缘对齐：头像 32 + 间距 10；负上边距贴近回答、下边距隔开后续消息。
    只保留左侧缩进（等于对话区留白 + 头像位），右侧留白由 .quick 自身持有 */
 .quick-inline { margin: -6px var(--layout-gutter) var(--sp-4) calc(var(--layout-gutter) + var(--sp-7)); }
-.quick span {
+.quick button:focus-visible, .model-chip:focus-visible { outline: var(--sp-1) solid var(--brand); }
+.quick button {
+    min-height: var(--control-height-md); font-family: inherit;
     font-size: var(--text-xs); background: var(--paper); border: 1px solid var(--line);
     color: var(--ink-3); padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-sm);
     font-weight: 600; cursor: pointer; transition: background var(--dur-fast) var(--ease-out);
 }
-.quick span:hover { background: var(--brand-light); }
+.quick button:hover { background: var(--brand-light); }
 
 /* ===== 底部固定区（合规声明 + 输入条）：teleport 到 body，始终贴底 ===== */
 .input-dock {
@@ -1150,11 +1178,12 @@ onUnmounted(() => {
 .ask-input :deep(.el-textarea__inner:focus) { box-shadow: none !important; }
 .ask-input :deep(.el-textarea__inner) { scrollbar-width: none; -ms-overflow-style: none; }
 .ask-input :deep(.el-textarea__inner::-webkit-scrollbar) { display: none; }
-.send-btn { flex-shrink: 0; }
+.send-btn.el-button { flex-shrink: 0; width: var(--control-height-md); height: var(--control-height-md); }
 /* 模型状态行：输入框外右下角，无边框，只作为模型快切入口 */
 .model-row { display: flex; align-items: center; justify-content: flex-end; padding: var(--sp-2) var(--sp-3) 0; }
 /* 模型快切 chip：去边框去底色，纯文字状态 */
 .model-chip {
+    min-height: var(--control-height-md);
     display: inline-flex; align-items: center; gap: var(--sp-2);
     max-width: 100%; padding: 0; border: none; background: none;
     font-size: var(--text-xs); color: var(--ink-2); cursor: pointer; font-weight: 600;
@@ -1315,7 +1344,7 @@ onUnmounted(() => {
     .degrade-tip { max-width: 900px; margin-left: auto; margin-right: auto; }
     /* 快捷追问 chips：保持与福宝气泡左缘对齐，字号放宽（留白已由对话区持有） */
     .quick { justify-content: flex-start; gap: var(--sp-3); padding-left: 0; padding-right: 0; }
-    .quick span { padding: var(--sp-2) var(--sp-5); font-size: var(--text-xs); }
+    .quick button { padding: var(--sp-2) var(--sp-5); font-size: var(--text-xs); }
     .quick-inline { margin-left: var(--sp-7); margin-right: 0; }
     /* 消息气泡：桌面放宽到 70%，并封顶 560px 绝对宽度（min 同时约束两档） */
     .chat-bub { max-width: min(70%, 560px); }

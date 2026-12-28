@@ -134,9 +134,12 @@ func (s *ContentService) Rankings(period, dim string, limit int) ([]map[string]i
 	if !ok {
 		days = 7
 	}
+	if dim == "" {
+		dim = "hot"
+	}
 	orderBy, ok := rankSortExpr[dim]
 	if !ok {
-		orderBy = rankSortExpr["hot"]
+		return []map[string]interface{}{}, nil
 	}
 	if limit <= 0 {
 		limit = 10

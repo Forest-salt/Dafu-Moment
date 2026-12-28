@@ -445,7 +445,7 @@ func (s *ReviewService) ListReviews(subjectType, subjectID interface{}, sort str
 	query := `SELECT r.id, r.user_id, r.overall_score, r.dimension_scores, r.content, r.is_anonymous,
                 r.tags, r.status, r.status_reason, r.up_count, r.down_count, r.like_count, ` + likedSelect + `, r.created_at,
                 u.nickname, u.avatar, u.avatar_object_key,
-                (SELECT GROUP_CONCAT(object_key) FROM review_image WHERE review_id = r.id AND status = 0) AS images,
+                (SELECT GROUP_CONCAT(DISTINCT object_key ORDER BY id) FROM review_image WHERE review_id = r.id AND status = 0) AS images,
                 (SELECT CONCAT(rr.user_id, '|', rr.content, '|', rr.created_at, '|', u2.nickname)
                    FROM review_reply rr JOIN user u2 ON u2.id = rr.user_id
                   WHERE rr.review_id = r.id LIMIT 1) AS reply
@@ -477,7 +477,7 @@ func (s *ReviewService) MyReviews(userID int64) ([]map[string]interface{}, error
             CASE r.subject_type WHEN 0 THEN (SELECT name FROM dish WHERE id = r.subject_id)
                                 WHEN 1 THEN (SELECT name FROM station WHERE id = r.subject_id)
                                 ELSE (SELECT name FROM canteen WHERE id = r.subject_id) END AS subject_name,
-            (SELECT GROUP_CONCAT(object_key) FROM review_image WHERE review_id = r.id AND status = 0) AS images
+            (SELECT GROUP_CONCAT(DISTINCT object_key ORDER BY id) FROM review_image WHERE review_id = r.id AND status = 0) AS images
          FROM review r WHERE r.user_id = ? ORDER BY r.created_at DESC LIMIT 200`, userID)
 	if err != nil {
 		return nil, err
@@ -521,7 +521,7 @@ func (s *ReviewService) ListUserReviews(userID int64, viewerID *int64, page, pag
                 CASE r.subject_type WHEN 0 THEN (SELECT name FROM dish WHERE id = r.subject_id)
                                     WHEN 1 THEN (SELECT name FROM station WHERE id = r.subject_id)
                                     ELSE (SELECT name FROM canteen WHERE id = r.subject_id) END AS subject_name,
-                (SELECT GROUP_CONCAT(object_key) FROM review_image WHERE review_id = r.id AND status = 0) AS images
+                (SELECT GROUP_CONCAT(DISTINCT object_key ORDER BY id) FROM review_image WHERE review_id = r.id AND status = 0) AS images
          FROM review r JOIN user u ON u.id = r.user_id
          WHERE r.user_id = ? AND r.status = 0
          ORDER BY r.created_at DESC
@@ -549,7 +549,7 @@ func (s *ReviewService) GetReview(id int64, viewerID *int64) (map[string]interfa
 	}
 	r, err := s.db.QueryOne(
 		`SELECT r.*, `+likedSelect+`, u.nickname, u.avatar, u.avatar_object_key,
-            (SELECT GROUP_CONCAT(object_key) FROM review_image WHERE review_id = r.id AND status = 0) AS images
+            (SELECT GROUP_CONCAT(DISTINCT object_key ORDER BY id) FROM review_image WHERE review_id = r.id AND status = 0) AS images
          FROM review r JOIN user u ON u.id = r.user_id WHERE r.id = ?`,
 		append(params, id)...)
 	if err != nil {

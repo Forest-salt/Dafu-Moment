@@ -81,7 +81,7 @@
                     <div v-else class="reco-fb img-fallback">{{ d.name.slice(0, 1) }}</div>
                     <div class="reco-dn">
                         <b>{{ d.name }}</b>
-                        <span class="muted">¥{{ d.price }}<i v-if="d.reviewCount > 0"> · {{ d.reviewCount }} 评</i></span>
+                        <span class="muted">{{ Number(d.is_estimated) ? '约' : '' }}¥{{ d.price }}<i v-if="d.reviewCount > 0"> · {{ d.reviewCount }} 评</i></span>
                     </div>
                 </div>
             </div>
@@ -102,13 +102,14 @@
                     </div>
                 </div>
                 <div class="dish-right">
-                    <span class="price score-num">¥{{ d.price }}</span>
+                    <span class="price score-num">{{ Number(d.is_estimated) ? '约' : '' }}¥{{ d.price }}</span>
                     <span v-if="d.rating_avg > 0" class="wr score-num">{{ fmt_score(d.rating_avg) }}</span>
                 </div>
                 <span class="row-btn">查看 ›</span>
             </div>
         </div>
         <div v-else class="empty-tip">这个窗口还没有录入菜品</div>
+        <menu-reference :place="data.station.canteen_name" :station="data.station.name" />
 
         <!-- 评分与维度：按点位类型动态维度（堂食含排队体验、不含配送速度），均分 = dim_sums ÷ review_count -->
         <template v-if="summary && summary.review_count > 0">
@@ -130,7 +131,7 @@
 
         <!-- 同学评价：写评价 → 发布页（预选窗口） -->
         <div class="sec">
-            <b>同学评价（{{ review_total }}）</b>
+            <b>评价（{{ review_total }}）</b>
             <button class="write-btn" @click="go_publish(1)">＋ 写评价</button>
         </div>
         <div class="sort-tabs" v-if="review_total > 0">
@@ -176,7 +177,7 @@
             </div>
         </div>
         <div v-if="reviews.length === 0" class="empty-tip">
-            还没有同学评价
+            还没有评价
             <button class="write-btn" @click="go_publish(1)">写第一条</button>
         </div>
         <button v-if="reviews.length < review_total" class="more-btn" @click="load_more">查看更多评价</button>
@@ -184,6 +185,7 @@
 </template>
 
 <script setup>
+import MenuReference from '../components/menu-reference.vue';
 /**
  * 窗口详情（暖纸奶油风改版，对齐 P05）：
  * 顶栏返回/分享（链接弹窗）→ 封面轮播示意 → 信息区 → 想吃/吃过/打卡 → 推荐菜 → 菜品列表 → 动态维度评分 → 同学评价

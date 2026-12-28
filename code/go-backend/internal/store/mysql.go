@@ -122,7 +122,10 @@ func ToInt(v interface{}) int {
 
 // Query 执行查询，返回归一化后的行集合
 func (d *DB) Query(query string, args ...interface{}) ([]Row, error) {
-	rows, err := d.DB.Query(query, args...)
+	return d.RowsContext(context.Background(), query, args...)
+}
+func (d *DB) RowsContext(ctx context.Context, query string, args ...interface{}) ([]Row, error) {
+	rows, err := d.DB.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -165,7 +168,10 @@ func (d *DB) Query(query string, args ...interface{}) ([]Row, error) {
 
 // QueryOne 查询单行，无结果返回 nil
 func (d *DB) QueryOne(query string, args ...interface{}) (Row, error) {
-	rows, err := d.Query(query, args...)
+	return d.OneContext(context.Background(), query, args...)
+}
+func (d *DB) OneContext(ctx context.Context, query string, args ...interface{}) (Row, error) {
+	rows, err := d.RowsContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}

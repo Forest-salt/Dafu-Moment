@@ -43,6 +43,9 @@ done
 curl -fsS --max-time 3 http://localhost:8095/api/health || { echo "服务未就绪：请先 cd code && docker compose up -d"; exit 1; }
 echo
 
+export DAFU_RUN_START_MS="$("$NODE" -p 'Date.now()')"
+export DAFU_FAST="$FAST"
+suite_failed=0
 run_one() {
   local key="$1"; shift
   echo "=================================================================="
@@ -51,6 +54,7 @@ run_one() {
   set +e
   "$@" > "report/logs/${key}.log" 2>&1
   local code=$?
+  if [ "$code" -ne 0 ]; then suite_failed=1; fi
   set -e
   local tail_line
   tail_line="$(grep -E '结果:|总计|通过 [0-9]+ / 失败|\[[a-z-]+\] .*passed' "report/logs/${key}.log" | tail -1 || true)"
@@ -80,4 +84,5 @@ echo "=================================================================="
 # shellcheck disable=SC2086
 "$NODE" report.mjs $NO_UNIT
 RC=$?
+if [ "$suite_failed" -ne 0 ]; then exit 1; fi
 exit $RC

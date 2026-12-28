@@ -504,4 +504,12 @@ watch(move_on, (v) => { if (!v) load_groups(); });
     .fav-grid { grid-template-columns: repeat(3, 1fr); }
     .fav-img { width: 64px; height: 64px; }
 }
+
+/* 保持原配色与圆角，给高频操作留足触控空间。 */
+@media (max-width: 1024px) {
+    .schip, .unfav, .retry {
+        min-height: var(--control-height-md);
+        min-width: var(--control-height-md);
+    }
+}
 </style>

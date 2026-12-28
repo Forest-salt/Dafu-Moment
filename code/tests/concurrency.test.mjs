@@ -69,7 +69,9 @@ console.log('\n[分组] 唯一约束 · 并发下恰好一次成功');
 
 await S.case_it('CONC-001', `并发签到 ${N} 次：恰好 1 次成功，其余 409，0 个 5xx；金币只加一次`, async () => {
     reset_rate_limit();
+    const started = performance.now();
     const rs = await burst('POST', '/api/signin', {}, U);
+    assert(performance.now() - started < 30000, '并发签到不应等待 InnoDB 默认 50 秒锁超时');
     const ok = rs.filter((r) => r.status === 200 && r.code === 0);
     const conflict = rs.filter((r) => r.status === 409 && r.code === 40402);
     const err5xx = rs.filter((r) => r.status >= 500);

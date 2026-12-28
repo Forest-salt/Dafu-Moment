@@ -99,10 +99,11 @@
             </div>
         </div>
         <div v-else class="empty-tip">这个点位还没有录入窗口</div>
+        <menu-reference :place="data.canteen.name" />
 
         <!-- 同学评价：写评价 → 发布页（预选点位） -->
         <div class="sec">
-            <b>同学评价（{{ review_total }}）</b>
+            <b>评价（{{ review_total }}）</b>
             <button class="write-btn" @click="go_publish(2)">＋ 写评价</button>
         </div>
         <div class="sort-tabs" v-if="review_total > 0">
@@ -148,7 +149,7 @@
             </div>
         </div>
         <div v-if="reviews.length === 0" class="empty-tip">
-            还没有同学评价
+            还没有评价
             <button class="write-btn" @click="go_publish(2)">写第一条</button>
         </div>
         <button v-if="reviews.length < review_total" class="more-btn" @click="load_more">查看更多评价</button>
@@ -156,6 +157,7 @@
 </template>
 
 <script setup>
+import MenuReference from '../components/menu-reference.vue';
 /**
  * 食堂点位详情（暖纸奶油风改版，对齐 P05 版式）：
  * 顶栏返回/分享（链接弹窗）→ 封面轮播示意 → 信息区（类型/人均/标签）→ 想吃/吃过/打卡 → 窗口列表 → 同学评价
@@ -722,4 +724,12 @@ onMounted(async () => {
 }
 
 /* ===== 桌面适配（≥1200）===== */
+
+/* 保持原配色与圆角，给高频操作留足触控空间。 */
+@media (max-width: 1024px) {
+    button {
+        min-height: var(--control-height-md);
+        min-width: var(--control-height-md);
+    }
+}
 </style>

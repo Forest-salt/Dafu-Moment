@@ -204,6 +204,12 @@ await S.case_it('UI-007', '登录态主流程：我的页两行工具 + 四 Tab�
         const blocks = await page.locator('.tool-block h3').allInnerTexts();
         assert_eq(blocks.join(','), '常用工具,更多工具', '我的页工具区应为两行');
         assert_eq(await page.locator('.tool-block').first().locator('.tool-item').count(), 4, '第一行常用工具应固定 4 个');
+        const targets = await page.locator('.tool-dots button').evaluateAll((dots) =>
+            dots.map((dot) => {
+                const indicator = getComputedStyle(dot, '::before');
+                return { width: dot.offsetWidth, height: dot.offsetHeight, ink: parseFloat(indicator.width), size: parseFloat(indicator.height), active: dot.getAttribute('aria-selected') === 'true' };
+            }));
+        assert(targets.every((d) => d.width >= 40 && d.height >= 40 && d.size === 6 && d.ink === (d.active ? 16 : 6)), '分页指示器应保留 40px 触控区，圆点仅 6px');
         assert((await page.locator('.tool-dots button').count()) >= 2, '更多工具分页圆点应 >=2');
         await page.screenshot({ path: path.join(SHOTS, 'ui-me-desktop.png') });
         // 宠物页
@@ -214,6 +220,9 @@ await S.case_it('UI-007', '登录态主流程：我的页两行工具 + 四 Tab�
         // AI 页：输入问题回车 → 出现 AI 回答气泡（无密钥走降级规则推荐）
         await page.goto(`${BASE}/ai`, { waitUntil: 'networkidle', timeout: 30000 });
         await page.waitForSelector('.ask-input textarea', { timeout: 10000 });
+        const quick = page.getByRole('button', { name: '今天吃什么', exact: true });
+        await quick.focus();
+        assert(await quick.evaluate((el) => document.activeElement === el && el.offsetHeight >= 40), '快捷提问需要支持聚焦和触控');
         const before = await page.locator('.msg').count();
         await page.locator('.ask-input textarea').fill('推荐一个 10 元以内的麻辣烫');
         await page.locator('.ask-input textarea').press('Enter');
@@ -227,6 +236,24 @@ await S.case_it('UI-007', '登录态主流程：我的页两行工具 + 四 Tab�
         assert(ai_text.length > 0, `AI 回答为空: ${ai_text.slice(0, 60)}`);
         assert(/推荐|找到|麻辣烫|元/.test(ai_text), `AI 回答内容异常: ${ai_text.slice(0, 80)}`);
         await page.screenshot({ path: path.join(SHOTS, 'ui-ai-desktop.png') });
+        await page.getByRole('button', { name: '新对话', exact: true }).first().click();
+        assert_eq(await page.locator('.degrade-tip').count(), 0, '重置降级提示');
+        let release;
+        const gate = new Promise((resolve) => { release = resolve; });
+        await page.route('**/api/ai/ask', async (route) => {
+            await gate;
+            await route.fulfill({ json: { code: 0, msg: 'ok', data: { answer: '旧轮次延迟回复', recommendations: [], degraded: false } } });
+        });
+        const pending = page.waitForRequest('**/api/ai/ask');
+        await page.locator('.ask-input textarea').fill('上一个问题');
+        await page.locator('.ask-input textarea').press('Enter');
+        await pending;
+        await page.locator('.top-btn[aria-label="新对话"]').click();
+        const finished = page.waitForEvent('requestfinished', (req) => req.url().endsWith('/api/ai/ask'));
+        release();
+        await finished;
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        assert_eq(await page.getByText('旧轮次延迟回复').count(), 0, '旧请求不可串入新对话');
         assert_eq(errors.length, 0, `未捕获 JS 异常: ${errors.join(' | ')}`);
     } finally {
         await ctx.close();

@@ -96,7 +96,7 @@ func TestRuleAnswerWithDishes(t *testing.T) {
 	}
 	conds := AIConditions{PriceMax: f64(15), Taboo: []string{"无香菜"}}
 	got := ruleAnswer(dishes, nil, conds)
-	if !strings.Contains(got, "根据平台真实评价数据") {
+	if !strings.Contains(got, "根据平台评分推荐（含演示样本，价格仅供参考）") || strings.Contains(got, "真实评价数据") {
 		t.Fatalf("缺少引导语: %q", got)
 	}
 	for _, want := range []string{"1. 招牌麻辣烫", "2. 番茄米线", "3. 酸辣粉"} {
@@ -107,7 +107,7 @@ func TestRuleAnswerWithDishes(t *testing.T) {
 	if strings.Contains(got, "第四道不应出现") {
 		t.Fatalf("最多只应列 3 道: %s", got)
 	}
-	if !strings.Contains(got, "已为你避开：无香菜") || !strings.Contains(got, "0-15") {
+	if !strings.Contains(got, "所需标签：无香菜。") || strings.Contains(got, "已为你避开：无香菜") || !strings.Contains(got, "0-15") {
 		t.Fatalf("缺少忌口/价格说明: %s", got)
 	}
 }

@@ -31,6 +31,9 @@ const REPORT_DIR = path.join(HERE, 'report');
 const RESULTS_DIR = path.join(REPORT_DIR, 'results');
 const LOGS_DIR = path.join(REPORT_DIR, 'logs');
 const SHOTS_DIR = path.join(REPORT_DIR, 'screenshots');
+const started = Number(process.env.DAFU_RUN_START_MS || 0);
+const fast = process.env.DAFU_FAST === '1';
+const fresh = (f) => fs.existsSync(f) && fs.statSync(f).mtimeMs >= started;
 const NO_UNIT = process.argv.includes('--no-unit');
 
 fs.mkdirSync(RESULTS_DIR, { recursive: true });
@@ -65,9 +68,10 @@ function run_go_unit() {
         if (!line.startsWith('{')) continue;
         let ev;
         try { ev = JSON.parse(line); } catch { continue; }
-        if (ev.Action === 'pass' || ev.Action === 'fail') {
+        // Go emits a package-level skip for packages without test files. Only named tests are cases.
+        if (ev.Action === 'pass' || ev.Action === 'fail' || (ev.Action === 'skip' && ev.Test)) {
             if (ev.Test) {
-                cases.push({ id: `${ev.Package.replace(/^.*\//, '')}/${ev.Test}`, desc: ev.Test, ok: ev.Action === 'pass', msg: ev.Action === 'fail' ? 'go test failed' : '', group: ev.Package.replace(/^.*\/(internal\/[^/]+(\/[^/]+)?).*$/, '$1'), priority: 'P1' });
+                cases.push({ id: `${ev.Package.replace(/^.*\//, '')}/${ev.Test}`, desc: ev.Test, ok: ev.Action === 'pass', msg: ev.Action === 'pass' ? '' : 'go test ' + ev.Action, group: ev.Package.replace(/^.*\/(internal\/[^/]+(\/[^/]+)?).*$/, '$1'), priority: 'P1' });
             } else {
                 pkgPass.set(ev.Package, ev.Action === 'pass');
             }
@@ -95,7 +99,7 @@ function run_node_unit() {
     for (const line of (r.stdout || '').split(/\r?\n/)) {
         const m = line.match(/^(ok|not ok) \d+ - (.+)$/);
         if (!m) continue;
-        cases.push({ id: `node-${cases.length + 1}`, desc: m[2].trim(), ok: m[1] === 'ok', msg: m[1] === 'ok' ? '' : 'node --test failed', group: 'Node 回退版', priority: 'P1' });
+        cases.push({ id: `node-${cases.length + 1}`, desc: m[2].trim(), ok: m[1] === 'ok' && !/ # (SKIP|TODO)\b/i.test(line), msg: m[1] === 'ok' ? '' : 'node --test failed', group: 'Node 回退版', priority: 'P1' });
     }
     if (cases.length === 0) {
         cases.push({ id: 'node/build', desc: 'Node 单元测试未产出 TAP 结果', ok: false, msg: (r.stderr || r.stdout || '').slice(0, 300), group: 'Node 回退版', priority: 'P0' });
@@ -142,7 +146,7 @@ function run_fe_unit() {
 /** 读取 report/results/<key>.json（新套件直接写出） */
 function read_result(key, title, layer) {
     const f = path.join(RESULTS_DIR, `${key}.json`);
-    if (!fs.existsSync(f)) return false;
+    if (!fresh(f)) return false;
     try {
         const j = JSON.parse(fs.readFileSync(f, 'utf8'));
         suites.push({
@@ -161,7 +165,7 @@ function read_result(key, title, layer) {
 /** 解析既有脚本日志（full-smoke / api-integration / e2e-verify / rounds-10 / verify-consolidation） */
 function parse_legacy(key, title, layer) {
     const log = path.join(LOGS_DIR, `${key}.log`);
-    if (!fs.existsSync(log)) return false;
+    if (!fresh(log)) return false;
     const text = fs.readFileSync(log, 'utf8');
     const cases = [];
     let pass = 0, fail = 0, skip = 0;
@@ -232,11 +236,21 @@ read_result('concurrency', '并发 / 幂等 / 余额一致性', 'API');
 read_result('ui-smoke', 'Playwright UI 冒烟（桌面 + 移动 + 平板）', 'UI');
 parse_legacy('full-smoke', '全量接口冒烟（full-smoke，125 项）', 'API');
 parse_legacy('api-integration', '业务闭环集成（api-integration）', 'API');
-parse_legacy('e2e-verify', '端到端验收（e2e-verify，三视口）', 'UI');
-parse_legacy('rounds-10', '十轮全量验收（rounds-10）', '验收');
+if (!fast) parse_legacy('e2e-verify', '端到端验收（e2e-verify，三视口）', 'UI');
+if (!fast) parse_legacy('rounds-10', '十轮全量验收（rounds-10）', '验收');
 parse_legacy('verify-consolidation', '合并页/我的页定点回归（verify-consolidation）', 'UI');
 
 /* ════════════════════ 4. 产出 ════════════════════ */
+if (started) {
+    const expected = ['api-negative', 'concurrency', 'ui-smoke', 'full-smoke', 'api-integration', 'verify-consolidation'];
+    if (!fast) expected.push('e2e-verify', 'rounds-10');
+    if (!NO_UNIT) expected.push('go-unit', 'node-unit', 'frontend-unit');
+    for (const key of expected) {
+        if (!suites.some((s) => s.key === key && s.pass + s.fail + s.skip > 0)) {
+            suites.push({ key: key + '-missing', title: key + ' 缺少本轮结果', layer: '检查', pass: 0, fail: 1, skip: 0, cases: [], duration_ms: 0 });
+        }
+    }
+}
 const totals = suites.reduce((a, s) => { a.pass += s.pass; a.fail += s.fail; a.skip += s.skip; a.total += s.pass + s.fail + s.skip; return a; }, { pass: 0, fail: 0, skip: 0, total: 0 });
 const now = new Date();
 const now_local = now.toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false });
@@ -379,4 +393,5 @@ console.log(`  - ${path.join(REPORT_DIR, 'report.html')}`);
 console.log(`  - ${path.join(REPORT_DIR, 'report.json')}`);
 console.log(`  - ${path.join(REPORT_DIR, 'SUMMARY.md')}`);
 console.log(`\n合计 ${totals.total} 条：通过 ${totals.pass} / 失败 ${totals.fail} / 跳过 ${totals.skip}`);
-process.exit(totals.fail > 0 ? 1 : 0);
+const incomplete = started && !fast && !NO_UNIT && totals.total < 576;
+process.exit(totals.fail > 0 || totals.skip > 0 || incomplete ? 1 : 0);

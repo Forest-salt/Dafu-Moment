@@ -11,16 +11,16 @@
         @dblclick="on_dblclick"
     >
         <!-- 瓦片层：按当前视口算可见瓦片，绝对定位拼贴（transform 平移，避免逐张改 left/top） -->
-        <div class="tmap-tiles">
+        <div v-for="layer in layers" :key="layer.level" class="tmap-tiles" :style="layer.style">
             <img
-                v-for="t in tiles"
+                v-for="t in layer.items"
                 :key="t.key"
                 class="tmap-tile"
                 :src="t.src"
                 :style="t.style"
                 alt=""
                 draggable="false"
-                @load="on_tile_load"
+                @load="on_tile_load($event, layer.level)"
                 @error="on_tile_error"
             >
         </div>
@@ -112,17 +112,6 @@ function lat_to_y(lat, zz) {
     return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * TILE * 2 ** zz;
 }
 
-/** 世界像素 X → 经度 */
-function x_to_lng(px, zz) {
-    return (px / (TILE * 2 ** zz)) * 360 - 180;
-}
-
-/** 世界像素 Y → 纬度 */
-function y_to_lat(py, zz) {
-    const n = Math.PI - (2 * Math.PI * py) / (TILE * 2 ** zz);
-    return (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
-}
-
 /** 视口不越出世界范围（世界比视口小的方向居中） */
 function clamp() {
     const world = TILE * 2 ** z.value;
@@ -131,22 +120,57 @@ function clamp() {
     oy.value = world <= h ? (world - h) / 2 : Math.min(world - h, Math.max(0, oy.value));
 }
 
-/** 以视口内某点为锚点缩放（默认视口中心），保证锚点下的地理位置不动 */
-function zoom_by(step, anchor) {
-    const nz = Math.min(props.max_zoom, Math.max(props.min_zoom, z.value + step));
-    if (nz === z.value) return;
-    const ax = anchor ? anchor.x : size.value.w / 2;
-    const ay = anchor ? anchor.y : size.value.h / 2;
-    const lng = x_to_lng(ox.value + ax, z.value);
-    const lat = y_to_lat(oy.value + ay, z.value);
-    z.value = nz;
-    ox.value = lng_to_x(lng, nz) - ax;
-    oy.value = lat_to_y(lat, nz) - ay;
+let frame = 0;
+let target = z.value;
+let focus = null;
+let last_time = 0;
+
+function stop_zoom() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+}
+
+function bound(value) {
+    return Math.min(props.max_zoom, Math.max(props.min_zoom, value));
+}
+
+// 同一世界点从旧锚点移动到新锚点，捏合过程中允许同时平移。
+function apply_zoom(value, from, to = from) {
+    const next = bound(value);
+    const ratio = 2 ** (next - z.value);
+    ox.value = (ox.value + from.x) * ratio - to.x;
+    oy.value = (oy.value + from.y) * ratio - to.y;
+    z.value = next;
     clamp();
+}
+
+function animate_zoom(now) {
+    const dt = Math.min(40, Math.max(1, now - last_time));
+    last_time = now;
+    const remaining = target - z.value;
+    const next = Math.abs(remaining) < 0.0005 ? target : target - remaining * Math.exp(-dt / 60);
+    apply_zoom(next, focus);
+    frame = next === target ? 0 : requestAnimationFrame(animate_zoom);
+}
+
+function zoom_by(step, anchor) {
+    if (pointers.size || !step) return;
+    touched = true;
+    focus = anchor || { x: size.value.w / 2, y: size.value.h / 2 };
+    const base = frame && Math.sign(target - z.value) === Math.sign(step) ? target : z.value;
+    target = bound(base + step);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        stop_zoom();
+        apply_zoom(target, focus);
+    } else if (!frame) {
+        last_time = performance.now();
+        frame = requestAnimationFrame(animate_zoom);
+    }
 }
 
 /** 把某一经纬度挪到视口正中（定位复位用） */
 function set_center(lat, lng, zoom) {
+    stop_zoom();
     if (zoom != null) z.value = Math.min(props.max_zoom, Math.max(props.min_zoom, zoom));
     ox.value = lng_to_x(lng, z.value) - size.value.w / 2;
     oy.value = lat_to_y(lat, z.value) - size.value.h / 2;
@@ -161,6 +185,7 @@ function set_center(lat, lng, zoom) {
 function fit(points, pad) {
     const list = (points || []).filter((p) => Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng)));
     if (!list.length || !size.value.w || !size.value.h) return;
+    stop_zoom();
     const p = { top: 0, right: 0, bottom: 0, left: 0, ...(pad || {}) };
     const w = Math.max(120, size.value.w - p.left - p.right);
     const h = Math.max(120, size.value.h - p.top - p.bottom);
@@ -188,36 +213,55 @@ function fit(points, pad) {
     clamp();
 }
 
-const tiles = computed(() => {
-    const { w, h } = size.value;
-    if (!w || !h) return [];
-    const nz = Math.min(z.value, NATIVE_MAX);
-    const scale = 2 ** (z.value - nz); // 超出原生层级：用 z18 瓦片放大 2 倍拼贴
-    const ts = TILE * scale;
-    const n = 2 ** nz;
-    const x0 = Math.floor(ox.value / ts);
-    const x1 = Math.floor((ox.value + w - 1) / ts);
-    const y0 = Math.max(0, Math.floor(oy.value / ts));
-    const y1 = Math.min(n - 1, Math.floor((oy.value + h - 1) / ts));
-    const out = [];
-    for (let ty = y0; ty <= y1; ty += 1) {
-        for (let tx = x0; tx <= x1; tx += 1) {
-            const wx = ((tx % n) + n) % n; // 横向世界循环
-            const left = tx * ts - ox.value;
-            const top = ty * ts - oy.value;
-            out.push({
-                key: `${z.value}/${tx}/${ty}`,
-                src: tile_url(wx, ty, nz),
-                style: {
-                    transform: `translate3d(${left}px, ${top}px, 0)`,
-                    width: `${ts}px`,
-                    height: `${ts}px`,
-                },
+// 视口使用连续层级，服务器只接收整数瓦片号。以网格左上角为局部原点，避免大坐标造成抖动。
+const level = computed(() => Math.min(Math.round(z.value), NATIVE_MAX));
+const previous = ref(null);
+let fade_timer = 0;
+watch(level, (_, old) => {
+    clearTimeout(fade_timer);
+    previous.value = old;
+});
+
+function tile_layer(native) {
+    const scale = 2 ** (z.value - native);
+    const span = TILE * scale;
+    const count = 2 ** native;
+    const x0 = Math.floor(ox.value / span);
+    const y0 = Math.floor(oy.value / span);
+    const x1 = Math.ceil((ox.value + size.value.w) / span);
+    const y1 = Math.ceil((oy.value + size.value.h) / span);
+    const items = [];
+    for (let y = Math.max(0, y0); y < Math.min(count, y1); y += 1) {
+        for (let x = Math.max(0, x0); x < Math.min(count, x1); x += 1) {
+            items.push({
+                key: native + '/' + x + '/' + y,
+                src: tile_url(x, y, native),
+                style: { transform: `translate3d(${(x - x0) * TILE}px, ${(y - y0) * TILE}px, 0)` },
             });
         }
     }
-    return out;
+    const dx = x0 * span - ox.value;
+    const dy = y0 * span - oy.value;
+    return { level: native, items, style: { transform: `translate3d(${dx}px, ${dy}px, 0) scale(${scale})` } };
+}
+
+const layers = computed(() => {
+    if (!size.value.w || !size.value.h) return [];
+    const result = [tile_layer(level.value)];
+    if (previous.value != null && Math.abs(z.value - previous.value) < 1.6) {
+        result.unshift(tile_layer(previous.value));
+    }
+    return result;
 });
+
+function retire_previous() {
+    if (previous.value == null) return;
+    const current = wrap.value?.querySelectorAll('.tmap-tiles');
+    const images = current?.[current.length - 1]?.querySelectorAll('img');
+    if (images?.length && [...images].every((img) => img.complete && img.naturalWidth)) {
+        previous.value = null;
+    }
+}
 
 // 加载计数（只用于判断底图是否整体不可用）
 let ok_count = 0;
@@ -225,9 +269,14 @@ let err_count = 0;
 let failed = false;
 
 /** 瓦片加载成功：用于判断底图可用 */
-function on_tile_load() {
+function on_tile_load(event, native) {
+    event.target.classList.add('loaded');
+    if (native === level.value && previous.value != null) {
+        clearTimeout(fade_timer);
+        fade_timer = setTimeout(retire_previous, 180);
+    }
     ok_count += 1;
-    if (!failed && ok_count === 3) emit('ready');
+    if (!failed && !touched && ok_count === 3) emit('ready');
 }
 
 /**
@@ -270,22 +319,30 @@ let pinch = null;
  */
 function on_down(e) {
     if (e.button != null && e.button !== 0) return;
-    if (e.target.closest('.tmap-ui')) return;
+    if (pointers.size >= 2 || e.target.closest('.tmap-ui')) return;
+    stop_zoom();
+    wrap.value?.setPointerCapture?.(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2) {
         const [a, b] = [...pointers.values()];
-        pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, applied: 1 };
+        pinch = gesture(a, b);
         drag = null;
         dragging.value = false;
         return;
     }
     grabbing.value = true;
     drag = { x: e.clientX, y: e.clientY, ox: ox.value, oy: oy.value };
-    wrap.value?.setPointerCapture?.(e.pointerId);
+}
+
+function gesture(a, b) {
+    return {
+        dist: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+        mid: local_point({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }),
+    };
 }
 
 /**
- * 移动：平移视野，或双指按距离变化分级缩放
+ * 移动：平移视野，或双指按距离变化连续缩放
  * @param {PointerEvent} e
  */
 function on_move(e) {
@@ -294,16 +351,10 @@ function on_move(e) {
 
     if (pointers.size >= 2 && pinch) {
         const [a, b] = [...pointers.values()];
-        const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
-        const ratio = dist / pinch.dist / pinch.applied;
-        const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-        if (ratio > 1.35) {
-            zoom_by(1, local_point(mid));
-            pinch.applied *= 2;
-        } else if (ratio < 0.72) {
-            zoom_by(-1, local_point(mid));
-            pinch.applied /= 2;
-        }
+        const next = gesture(a, b);
+        touched = true;
+        apply_zoom(z.value + Math.log2(next.dist / pinch.dist), pinch.mid, next.mid);
+        pinch = next;
         return;
     }
     if (!drag) return;
@@ -319,7 +370,11 @@ function on_move(e) {
  * @param {PointerEvent} e
  */
 function on_up(e) {
-    pointers.delete(e.pointerId);
+    if (!pointers.delete(e.pointerId)) return;
+    if (pointers.size === 1) {
+        const [point] = pointers.values();
+        drag = { ...point, ox: ox.value, oy: oy.value };
+    }
     if (pointers.size < 2) pinch = null;
     if (pointers.size === 0) {
         dragging.value = false;
@@ -343,7 +398,9 @@ function local_point(p) {
  */
 function on_wheel(e) {
     touched = true;
-    zoom_by(e.deltaY < 0 ? 1 : -1, local_point({ x: e.clientX, y: e.clientY }));
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? size.value.h : 1;
+    const step = -e.deltaY * unit / (e.ctrlKey ? 100 : 320);
+    zoom_by(Math.max(-1, Math.min(1, step)), local_point({ x: e.clientX, y: e.clientY }));
 }
 
 /**
@@ -377,7 +434,11 @@ onMounted(async () => {
     ro.observe(el);
 });
 
-onBeforeUnmount(() => ro?.disconnect());
+onBeforeUnmount(() => {
+    stop_zoom();
+    clearTimeout(fade_timer);
+    ro?.disconnect();
+});
 
 // 外部改中心点（如切换区域后飞过去）
 watch(() => [props.lat, props.lng], ([la, ln]) => set_center(la, ln));
@@ -396,8 +457,11 @@ defineExpose({ set_center, zoom_by, fit });
     user-select: none;
 }
 .tmap.grabbing { cursor: grabbing; }
-.tmap-tiles { position: absolute; inset: 0; }
+.tmap-tiles { position: absolute; inset: 0; transform-origin: 0 0; }
+.tmap-tile.loaded { opacity: 1; }
 .tmap-tile {
+    opacity: 0;
+    transition: opacity 140ms ease-out;
     position: absolute;
     top: 0;
     left: 0;
